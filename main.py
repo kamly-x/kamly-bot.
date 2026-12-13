@@ -21,7 +21,6 @@ import httpx
 from telegram import (
     Update, InlineKeyboardButton as Btn, InlineKeyboardMarkup as Kb,
     ChatPermissions, LinkPreviewOptions, ReplyParameters, BotCommand,
-    InputMediaVideo,
 )
 from telegram.constants import ParseMode, ChatMemberStatus
 from telegram.error import BadRequest
@@ -34,7 +33,6 @@ from telegram.ext import (
 TOKEN = os.environ.get("BOT_TOKEN", "").strip()
 DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
 DATA_FILE = os.environ.get("DATA_FILE", "data.json")
-OWNER_CONTACT = os.environ.get("OWNER_CONTACT", "@Kam1ly")
 OWNER_ID = int(os.environ.get("OWNER_ID", "0") or 0)
 
 OLD_ID = int(os.environ.get("OLD_CHAT_ID", "-1004465245585"))   # старый чат (RU)
@@ -140,7 +138,6 @@ HT_EDIT = re.compile(r"#edit\b", re.I)
 HT_REVIEW = re.compile(r"#review\b", re.I)
 HT_DUEL = re.compile(r"#duel\b", re.I)
 FLOOD = defaultdict(deque)
-SHOP_LAST = {}
 STAT_KEYS = ["edits", "votes", "contests", "links", "bans", "mutes", "warns",
              "reviews", "duels", "anon", "ratings", "comments"]
 
@@ -493,12 +490,12 @@ async def add_warn(bot, m, user, reason_ru, reason_en):
             await mute(bot, m.chat_id, user.id, 24 * 3600)
         except Exception as e:
             print("mute error:", e)
-        await notice_m(bot, m, "🔇 " + L(lang, f"{user.mention_html()} получил {MAX_WARNS} предупреждения — мут на 24 часа.",
-                                         f"{user.mention_html()} got {MAX_WARNS} warnings — muted for 24h."))
+        await notice_m(bot, m, "🔇 " + L(lang, f"{user.mention_html()} — мут на сутки после {MAX_WARNS} предупреждений.",
+                                         f"{user.mention_html()} is muted for a day after {MAX_WARNS} warnings."))
     else:
         save()
-        await notice_m(bot, m, "⚠️ " + L(lang, f"{user.mention_html()}, предупреждение {n}/{MAX_WARNS}: {reason_ru}",
-                                         f"{user.mention_html()}, warning {n}/{MAX_WARNS}: {reason_en}"))
+        await notice_m(bot, m, "⚠️ " + L(lang, f"{user.mention_html()}, предупреждение {n}/{MAX_WARNS}. {reason_ru}.",
+                                         f"{user.mention_html()}, warning {n}/{MAX_WARNS}. {reason_en}."))
 
 
 # ============================ ССЫЛКИ ============================
@@ -619,8 +616,8 @@ async def refresh_rank(bot, uid, announce=True):
             for cid in CHATS:
                 lang = lang_of(cid, "leaderboard")
                 await notice(bot, cid, "🎉 " + L(lang,
-                             f"{mention(uid, u['name'])} получает ранг <b>{rname(new, 'ru')}</b>!",
-                             f"{mention(uid, u['name'])} reached rank <b>{rname(new, 'en')}</b>!"),
+                             f"{mention(uid, u['name'])} — новый ранг: <b>{rname(new, 'ru')}</b>.",
+                             f"{mention(uid, u['name'])} reached <b>{rname(new, 'en')}</b>."),
                              30, role="leaderboard")
 
 
@@ -634,38 +631,40 @@ def ranking():
 # ============================ ТЕКСТЫ ============================
 
 def rules_text(lang):
-    ru = ("📜 <b>Правила KAMLY HUB</b>\n\n<b>Запрещается:</b>\n\n"
-          "🔞 Контент 18+ | 🚫 Бан навсегда\n\n"
-          "⚔️ Любые конфликты, токсичность и буллинг | 🔇 1-й раз — мут, 2-й — бан\n\n"
-          "📢 Сторонняя реклама (ТГК, профили TikTok, чужие каналы и бренды) | 🚫 Бан\n\n"
-          "💬 Спам и бессмысленный флуд | ⚠️ Предупреждение / Мут\n\n"
-          "ℹ️ Ссылки на TikTok-видео, музыку и YouTube-ролики (поиск исходников) разрешены.")
-    en = ("📜 <b>KAMLY HUB Rules</b>\n\n<b>Forbidden:</b>\n\n"
-          "🔞 18+ content | 🚫 Permanent ban\n\n"
-          "⚔️ Conflicts, toxicity, bullying | 🔇 1st time — mute, 2nd — ban\n\n"
-          "📢 Third-party ads (channels, TikTok profiles, brands) | 🚫 Ban\n\n"
-          "💬 Spam and senseless flood | ⚠️ Warning / Mute\n\n"
-          "ℹ️ Links to TikTok videos, music and YouTube videos (source search) are allowed.")
+    ru = ("📜 <b>Правила KAMLY HUB</b>\n\n"
+          "Чтобы всем было комфортно, пожалуйста, без:\n\n"
+          "🔞 Контента 18+ — за него можно получить бан.\n\n"
+          "⚔️ Травли, оскорблений и разборок. Сначала выдаём мут, при повторе — бан.\n\n"
+          "📢 Рекламы чужих каналов, профилей и брендов — за неё баним.\n\n"
+          "💬 Спама и флуда — сначала предупреждение, дальше мут.\n\n"
+          "Ссылки на ролики TikTok, музыку и YouTube можно отправлять, например, чтобы найти исходник.")
+    en = ("📜 <b>KAMLY HUB Rules</b>\n\n"
+          "A few things help keep the hub comfortable for everyone:\n\n"
+          "🔞 No 18+ content. It can lead to a ban.\n\n"
+          "⚔️ No bullying, insults or personal fights. We mute first; repeat it and you may be banned.\n\n"
+          "📢 No ads for other channels, profiles or brands. Ads lead to a ban.\n\n"
+          "💬 No spam or flooding. Expect a warning first, then a mute.\n\n"
+          "TikTok, music and YouTube links are fine when sharing a clip or looking for its source.")
     return L(lang, ru, en)
 
 
 def welcome_text(lang, name):
-    ru = (f"Welcome to <b>KAMLY HUB</b>, {name} ⛓️\n\n"
-          "Главное комьюнити для эдиторов и ценителей манги.\n\n"
-          "🎬 <code>#edit</code> — еженедельный конкурс эдитов (🔥/👎)\n"
-          "🔍 <code>#review</code> — разбор твоей работы\n"
-          "⚔️ <code>/duel</code> — дуэли эдиторов\n"
-          "🏅 <code>/me</code>, <code>/top</code> — ранги и рейтинг\n"
-          "🤝 Партнёрка: приглашай друзей — забирай админку и бонусы\n\n"
-          "Жми кнопки ниже 👇")
-    en = (f"Welcome to <b>KAMLY HUB</b>, {name} ⛓️\n\n"
-          "The main community for editors and manga fans.\n\n"
-          "🎬 <code>#edit</code> — weekly edit contest (🔥/👎)\n"
-          "🔍 <code>#review</code> — get feedback on your work\n"
-          "⚔️ <code>/duel</code> — editor duels\n"
-          "🏅 <code>/me</code>, <code>/top</code> — ranks and leaderboard\n"
-          "🤝 Referral program: invite friends — win admin spots and bonuses\n\n"
-          "Use the buttons below 👇")
+    ru = (f"Рады видеть тебя в <b>KAMLY HUB</b>, {name}!\n\n"
+          "Здесь собираются эдиторы и те, кто любит мангу. Вот с чего можно начать:\n\n"
+          "<code>#edit</code> — отправить работу на конкурс\n"
+          "<code>#review</code> — попросить фидбек\n"
+          "<code>/duel</code> — вызвать кого-нибудь на дуэль\n"
+          "<code>/me</code> и <code>/top</code> — профиль и рейтинг\n"
+          "<code>/invite</code> — пригласить друзей\n\n"
+          "Правила и остальные команды — в кнопках ниже.")
+    en = (f"Good to have you here, <b>{name}</b>!\n\n"
+          "KAMLY HUB is a place for editors and manga fans. A few ways to join in:\n\n"
+          "<code>#edit</code> — enter your work in the contest\n"
+          "<code>#review</code> — ask for feedback\n"
+          "<code>/duel</code> — challenge another editor\n"
+          "<code>/me</code> and <code>/top</code> — your profile and the leaderboard\n"
+          "<code>/invite</code> — invite a friend\n\n"
+          "Find the rules and more commands in the buttons below.")
     return L(lang, ru, en)
 
 
@@ -674,46 +673,41 @@ def welcome_kb(bot_username, lang):
     return Kb([
         [Btn(L(lang, "📜 Правила", "📜 Rules"), url=base + "rules"),
          Btn(L(lang, "📖 Команды", "📖 Commands"), url=base + "cmds")],
-        [Btn(L(lang, "🤝 Партнёрка", "🤝 Referral"), url=base + "ref"),
+        [Btn(L(lang, "🤝 Пригласить друзей", "🤝 Invite friends"), url=base + "ref"),
          Btn("🌐 Language", url=base + "lang")],
         [Btn(L(lang, "⚡ Канал", "⚡ Channel"), url=CHANNEL_LINK)],
-        [Btn(L(lang, "🛒 Магазин XML", "🛒 XML shop"), url=base + "shop")],
     ])
 
 
 def guide_text(lang):
-    ru = ("📚 <b>Гайд по KAMLY HUB</b>\n\n"
-          "<b>Куда что писать:</b>\n"
-          "💬 <b>Chat RU / Chat ENG</b> — общение, эдиты с <code>#edit</code>\n"
-          "🎬 <b>Review &amp; Sources</b> — <code>#review</code>, анонимная оценка, поиск исходников\n"
-          "⚔️ <b>Duels &amp; Challenges</b> — дуэли и челлендж недели\n"
-          "🏆 <b>Leaderboard &amp; Ranks</b> — рейтинг и ранги\n"
-          "📣 <b>Announcements</b> — итоги недели и новости\n"
-          "📝 <b>Rules</b> — правила\n\n"
-          "<b>Как это работает:</b>\n"
-          "1. Кидай эдит с <code>#edit</code> — чат голосует 🔥/👎, 🔥 дают ранг.\n"
-          "2. Каждое воскресенье бот подводит итоги и выдаёт тег «Креатор недели».\n"
-          "3. Каждый понедельник — челлендж: стиль, длина, трек.\n"
-          "4. <code>/duel</code> — вызови эдитора, выберите трек и стиль.\n"
-          "5. В личке бота «Оценить эдит» — анонимная оценка 1–10.\n"
-          "6. Партнёрка: зови друзей по своей ссылке — топ получает админку.\n\n"
-          "Все команды: <code>/commands</code>")
-    en = ("📚 <b>KAMLY HUB Guide</b>\n\n"
-          "<b>Where to post:</b>\n"
-          "💬 <b>Chat RU / Chat ENG</b> — chatting, edits with <code>#edit</code>\n"
-          "🎬 <b>Review &amp; Sources</b> — <code>#review</code>, anonymous rating, source search\n"
-          "⚔️ <b>Duels &amp; Challenges</b> — duels and the weekly challenge\n"
-          "🏆 <b>Leaderboard &amp; Ranks</b> — leaderboard and ranks\n"
-          "📣 <b>Announcements</b> — weekly results and news\n"
-          "📝 <b>Rules</b> — rules\n\n"
-          "<b>How it works:</b>\n"
-          "1. Post an edit with <code>#edit</code> — the chat votes 🔥/👎, 🔥 raise your rank.\n"
-          "2. Every Sunday the bot picks the winner and gives the “Creator of Week” tag.\n"
-          "3. Every Monday — a challenge: style, length, track.\n"
-          "4. <code>/duel</code> — challenge an editor, pick a track and a style.\n"
-          "5. In the bot's DM press “Rate edit” — anonymous 1–10 rating.\n"
-          "6. Referral: invite friends with your link — the top gets admin spots.\n\n"
-          "All commands: <code>/commands</code>")
+    ru = ("📚 <b>Как устроен KAMLY HUB</b>\n\n"
+          "<b>Темы:</b>\n"
+          "<b>Chat RU / Chat ENG</b> — общение и работы с <code>#edit</code>\n"
+          "<b>Review &amp; Sources</b> — фидбек по <code>#review</code> и поиск исходников\n"
+          "<b>Duels &amp; Challenges</b> — дуэли и недельные задания\n"
+          "<b>Leaderboard &amp; Ranks</b> — рейтинг участников\n"
+          "<b>Announcements</b> — новости и итоги\n\n"
+          "<b>Можно начать так:</b>\n"
+          "• Отправь работу с <code>#edit</code>, чтобы участвовать в конкурсе.\n"
+          "• Напиши <code>#review</code>, если хочешь получить фидбек.\n"
+          "• Используй <code>/duel</code>, чтобы вызвать другого эдитора.\n"
+          "• В личке бота можно отправить эдит на анонимную оценку.\n"
+          "• Приглашай друзей командой <code>/invite</code>.\n\n"
+          "Полный список — <code>/commands</code>.")
+    en = ("📚 <b>Getting around KAMLY HUB</b>\n\n"
+          "<b>Topics:</b>\n"
+          "<b>Chat RU / Chat ENG</b> — conversation and edits tagged <code>#edit</code>\n"
+          "<b>Review &amp; Sources</b> — feedback with <code>#review</code> and source hunting\n"
+          "<b>Duels &amp; Challenges</b> — duels and weekly prompts\n"
+          "<b>Leaderboard &amp; Ranks</b> — the community leaderboard\n"
+          "<b>Announcements</b> — news and weekly results\n\n"
+          "<b>A few ways to join in:</b>\n"
+          "• Add <code>#edit</code> to a post to enter the contest.\n"
+          "• Use <code>#review</code> when you want feedback.\n"
+          "• Use <code>/duel</code> to challenge another editor.\n"
+          "• Send an edit to the bot in private for anonymous ratings.\n"
+          "• Invite friends with <code>/invite</code>.\n\n"
+          "All commands are listed in <code>/commands</code>.")
     return L(lang, ru, en)
 
 
@@ -723,12 +717,11 @@ def commands_text(lang):
           "/me — твоя карточка и ранг\n/top — рейтинг креаторов\n/ranks — все ранги\n"
           "/stats — статистика хаба\n/hall — зал славы\n/contest — топ эдитов недели\n"
           "/challenge — челлендж недели\n/duel — вызвать на дуэль (ответом или @ник)\n"
-          "/invite — партнёрка и твоя ссылка\n/reftop — топ пригласивших\n"
-          "/guide — гайд по хабу\n/rules — правила\n/commands — этот список\n"
-          "/shop — магазин XML\n\n"
+          "/invite — пригласить друзей\n/reftop — кто привёл больше участников\n"
+          "/guide — как устроен хаб\n/rules — правила\n/commands — этот список\n\n"
           "<b>Хештеги:</b>\n<code>#edit</code> — эдит в конкурс\n<code>#review</code> — запрос фидбека\n"
           "<code>#duel</code> — сдать эдит в дуэль\n\n"
-          "<b>В личке бота:</b> оценка эдита анонимно, язык, партнёрка.\n\n"
+          "<b>В личке бота:</b> анонимная оценка, язык и приглашения.\n\n"
           "<b>Админам</b> (ответом на сообщение): /warn /mute 30 /unmute /ban /unban /who\n"
           "/winner /newchallenge /endduel /settopic /topics /postguide /postrules")
     en = ("📖 <b>KAMLY HUB commands</b>\n\n"
@@ -736,12 +729,11 @@ def commands_text(lang):
           "/me — your card and rank\n/top — creators leaderboard\n/ranks — all ranks\n"
           "/stats — hub stats\n/hall — hall of fame\n/contest — this week's top edits\n"
           "/challenge — weekly challenge\n/duel — challenge someone (reply or @name)\n"
-          "/invite — referral program and your link\n/reftop — top inviters\n"
-          "/guide — hub guide\n/rules — rules\n/commands — this list\n"
-          "/shop — XML shop\n\n"
+          "/invite — invite friends\n/reftop — top inviters\n"
+          "/guide — hub guide\n/rules — rules\n/commands — this list\n\n"
           "<b>Hashtags:</b>\n<code>#edit</code> — enter the contest\n<code>#review</code> — ask for feedback\n"
           "<code>#duel</code> — submit your duel edit\n\n"
-          "<b>In the bot's DM:</b> anonymous edit rating, language, referral.\n\n"
+          "<b>In a private chat:</b> anonymous ratings, language and invites.\n\n"
           "<b>Admins</b> (reply to a message): /warn /mute 30 /unmute /ban /unban /who\n"
           "/winner /newchallenge /endduel /settopic /topics /postguide /postrules")
     return L(lang, ru, en)
@@ -752,13 +744,12 @@ async def on_channel_post(update: Update, context: ContextTypes.DEFAULT_TYPE):
     m = update.message
     if not m or not m.is_automatic_forward:
         return
-    kb = Kb([[Btn("Channel Chat", url=CHATS[m.chat_id]["link"] or OLD_CHAT_LINK)],
-             [Btn("🛒 Магазин XML", url=f"https://t.me/{context.bot.username}?start=shop")]])
+    kb = Kb([[Btn("Наш чат / Join the chat", url=CHATS[m.chat_id]["link"] or OLD_CHAT_LINK)]])
     try:
         if DATA["gif"]:
             await m.reply_animation(animation=DATA["gif"], reply_markup=kb)
         else:
-            await m.reply_text("Наш чат 👇", reply_markup=kb)
+            await m.reply_text("Заходи в чат, будем рады тебя видеть.", reply_markup=kb)
     except Exception as e:
         print("ОШИБКА гифки:", e)
 
@@ -825,8 +816,8 @@ async def antispam(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 await mute(bot, cid, u.id, 600)
             except Exception as e:
                 print("mute error:", e)
-            await notice_m(bot, m, "🔇 " + L(lang, f"{u.mention_html()} — мут на 10 минут за флуд.",
-                                             f"{u.mention_html()} — muted for 10 minutes for flooding."))
+            await notice_m(bot, m, "🔇 " + L(lang, f"{u.mention_html()}, ты отправил(а) слишком много сообщений подряд. Мут на 10 минут.",
+                                             f"{u.mention_html()}, that was a lot of messages at once. You’re muted for 10 minutes."))
             raise ApplicationHandlerStop
 
     kinds = [classify(l) for l in extract_links(m)]
@@ -841,7 +832,7 @@ async def antispam(update: Update, context: ContextTypes.DEFAULT_TYPE):
             try:
                 await do_ban(bot, cid, u.id)
                 await notice_m(bot, m, "🚫 " + L(lang, f"{u.mention_html()} забанен за рекламу.",
-                                                 f"{u.mention_html()} banned for advertising."))
+                                                 f"{u.mention_html()} was banned for advertising."))
             except Exception as e:
                 print("ban error:", e)
         else:
@@ -858,7 +849,7 @@ async def get_target(update, context):
     await safe_delete(m)
     r = real_reply(m)
     if not r or not r.from_user or r.from_user.is_bot:
-        await notice_m(context.bot, m, "Ответь командой на сообщение пользователя. / Reply to a user's message.")
+        await notice_m(context.bot, m, "Ответь этой командой на сообщение участника. / Reply to a member’s message with this command.")
         return None
     return r.from_user
 
@@ -878,28 +869,28 @@ async def cmd_mute(update, context):
     await mute(context.bot, m.chat_id, u.id, minutes * 60)
     lang = place(m)[3]
     await notice_m(context.bot, m, "🔇 " + L(lang, f"{u.mention_html()} — мут на {minutes} мин.",
-                                             f"{u.mention_html()} — muted for {minutes} min."))
+                                             f"{u.mention_html()} is muted for {minutes} min."))
 
 
 async def cmd_unmute(update, context):
     u = await get_target(update, context)
     if u:
         await unmute(context.bot, update.message.chat_id, u.id)
-        await notice_m(context.bot, update.message, f"🔊 {u.mention_html()}")
+        await notice_m(context.bot, update.message, f"Мут снят: {u.mention_html()}.")
 
 
 async def cmd_ban(update, context):
     u = await get_target(update, context)
     if u:
         await do_ban(context.bot, update.message.chat_id, u.id)
-        await notice_m(context.bot, update.message, f"🚫 {u.mention_html()}")
+        await notice_m(context.bot, update.message, f"Участник забанен: {u.mention_html()}.")
 
 
 async def cmd_unban(update, context):
     u = await get_target(update, context)
     if u:
         await context.bot.unban_chat_member(update.message.chat_id, u.id, only_if_banned=True)
-        await notice_m(context.bot, update.message, f"✅ {u.mention_html()}")
+        await notice_m(context.bot, update.message, f"Бан снят: {u.mention_html()}.")
 
 
 async def cmd_settopic(update, context):
@@ -909,19 +900,19 @@ async def cmd_settopic(update, context):
     th = thread_of(m)
     role = (context.args[0].lower() if context.args else "")
     if m.chat_id != HUB_ID or th is None or role not in ROLES:
-        await m.reply_text("Напиши команду ВНУТРИ нужной темы новой группы: /settopic <роль>\n"
-                           "Роли: " + ", ".join(ROLES) + "\n(General настраивать не нужно.)")
+        await m.reply_text("Отправь /settopic <роль> в нужной теме KAMLY HUB.\n"
+                           "Доступные роли: " + ", ".join(ROLES) + ". Тему General настраивать не нужно.")
         return
     DATA["topics"].setdefault(str(m.chat_id), {})[role] = th
     save()
-    await m.reply_text(f"✅ Тема привязана: {ROLE_NAMES[role]} (id {th})")
+    await m.reply_text(f"Готово: эта тема теперь используется для «{ROLE_NAMES[role]}» (id {th}).")
 
 
 async def cmd_topics(update, context):
     if not await is_admin(context.bot, update.effective_user.id):
         return
     t = DATA["topics"].get(str(HUB_ID), {})
-    lines = ["🧭 Привязанные темы:"] + [f"• {ROLE_NAMES[r]}: {t.get(r, '— не привязана')}" for r in ROLES]
+    lines = ["Темы KAMLY HUB:"] + [f"• {ROLE_NAMES[r]}: {t.get(r, '— не привязана')}" for r in ROLES]
     await update.effective_message.reply_text("\n".join(lines))
 
 
@@ -1003,7 +994,7 @@ async def handle_edit(m, context, lang):
     u = m.from_user
     key = f"{m.chat_id}:{m.message_id}"
     try:
-        await m.reply_text(L(lang, "🎥 Эдит участвует в конкурсе! Голосуй 👇", "🎥 Edit entered the contest! Vote 👇"),
+        await m.reply_text(L(lang, "Работа участвует в конкурсе. Можно голосовать.", "Your edit is in the contest. The chat can vote now."),
                            reply_markup=vote_kb(key, 0, 0))
     except Exception as e:
         print("contest error:", e)
@@ -1034,11 +1025,11 @@ async def on_vote(update: Update, context: ContextTypes.DEFAULT_TYPE):
     lang = ulang(q.from_user.id) or place(q.message)[3]
     e = DATA["edits"].get(key)
     if not e:
-        await q.answer(L(lang, "Голосование закрыто.", "Voting is closed."), show_alert=True)
+        await q.answer(L(lang, "Голосование уже закрыто.", "Voting has closed."), show_alert=True)
         return
     uid = q.from_user.id
     if uid == e["author_id"]:
-        await q.answer(L(lang, "За свой эдит голосовать нельзя 😏", "You can't vote for your own edit 😏"),
+        await q.answer(L(lang, "За свою работу голосовать нельзя.", "You can’t vote for your own edit."),
                        show_alert=True)
         return
     author = get_user(e["author_id"], e["name"])
@@ -1047,7 +1038,7 @@ async def on_vote(update: Update, context: ContextTypes.DEFAULT_TYPE):
         e[kind].remove(uid)
         if kind == "up":
             author["fire"] = max(0, author["fire"] - 1)
-        msg = L(lang, "Голос убран", "Vote removed")
+        msg = L(lang, "Голос снят.", "Vote removed.")
     else:
         e[kind].append(uid)
         DATA["stats"]["votes"] += 1
@@ -1057,7 +1048,7 @@ async def on_vote(update: Update, context: ContextTypes.DEFAULT_TYPE):
             e[other].remove(uid)
             if other == "up":
                 author["fire"] = max(0, author["fire"] - 1)
-        msg = L(lang, "Голос принят ✅", "Vote counted ✅")
+        msg = L(lang, "Голос учтён.", "Vote counted.")
     save()
     try:
         await q.edit_message_reply_markup(vote_kb(key, len(e["up"]), len(e["down"])))
@@ -1075,8 +1066,8 @@ async def handle_review(m, context, lang):
               Btn(L(lang, "✅ Фидбек получен", "✅ Feedback received"), callback_data=f"rv|done|{u.id}")]])
     try:
         await m.reply_text(L(lang,
-                             "🔍 <b>Запрос фидбека!</b>\nОтветь реплаем на эту работу своей критикой: что зашло, что улучшить 🤝",
-                             "🔍 <b>Feedback request!</b>\nReply to this work with your critique: what worked, what to improve 🤝"),
+                             "🔍 <b>Нужен фидбек</b>\nОтветь на эту работу: что сработало и что можно улучшить?",
+                             "🔍 <b>Feedback wanted</b>\nReply with what worked and what could be better."),
                            parse_mode=HTML, reply_markup=kb)
         DATA["stats"]["reviews"] += 1
         save()
@@ -1089,14 +1080,14 @@ async def on_review_btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
     parts = q.data.split("|")
     lang = ulang(q.from_user.id) or place(q.message)[3]
     if parts[1] == "tip":
-        await q.answer(L(lang, "Смотри: тайминг, переходы, цвет, шрифты, звук, вайб. Пиши конкретно.",
-                         "Check: timing, transitions, color, fonts, sound, vibe. Be specific."), show_alert=True)
+        await q.answer(L(lang, "Можно написать про тайминг, переходы, цвет, шрифт или звук. Лучше с конкретным примером.",
+                         "You can comment on timing, transitions, color, type or sound. A specific example helps."), show_alert=True)
         return
     if parts[1] == "done":
         if q.from_user.id != int(parts[2]) and not await is_admin(context.bot, q.from_user.id):
-            await q.answer(L(lang, "Закрыть может только автор.", "Only the author can close it."), show_alert=True)
+            await q.answer(L(lang, "Закрыть запрос может его автор.", "Only the person who asked can close this."), show_alert=True)
             return
-        await safe_edit(q, L(lang, "✅ <b>Ревью закрыто.</b> Спасибо за фидбек!", "✅ <b>Review closed.</b> Thanks for the feedback!"))
+        await safe_edit(q, L(lang, "<b>Запрос закрыт.</b> Спасибо всем, кто оставил отзыв.", "<b>Request closed.</b> Thanks to everyone who shared feedback."))
         await q.answer()
 
 
@@ -1116,8 +1107,8 @@ async def announce_winner(bot):
         for cid in CHATS:
             lang = lang_of(cid, "announce")
             try:
-                await send_to(bot, cid, "announce", L(lang, "На этой неделе эдитов в конкурсе не было 😴",
-                                                      "No edits in the contest this week 😴"))
+                await send_to(bot, cid, "announce", L(lang, "На этой неделе никто не отправил работу на конкурс. Попробуем в следующий раз.",
+                                                      "No one entered this week. There’s always next week."))
             except Exception as e:
                 print("announce error:", e)
         return
@@ -1138,13 +1129,13 @@ async def announce_winner(bot):
     save()
     for cid in CHATS:
         lang = lang_of(cid, "announce")
-        lines = ["🏆 " + L(lang, "<b>Итоги недели!</b>", "<b>Weekly results!</b>"), ""] + top_lines(snapshot, lang)
+        lines = ["🏆 " + L(lang, "<b>Итоги конкурса</b>", "<b>Contest results</b>"), ""] + top_lines(snapshot, lang)
         if has_winner:
-            lines.append("\n👑 " + L(lang, f"Победитель недели — {mention(top['author_id'], top['name'])}! Тег «{WINNER_TAG_RU}» у него.",
-                                    f"Winner of the week — {mention(top['author_id'], top['name'])}! They get the “{WINNER_TAG_EN}” tag."))
+            lines.append("\n" + L(lang, f"На этой неделе победил(а) {mention(top['author_id'], top['name'])}. Тег «{WINNER_TAG_RU}» уже у него.",
+                                    f"This week’s winner is {mention(top['author_id'], top['name'])}. They now have the “{WINNER_TAG_EN}” tag."))
         else:
-            lines.append("\n" + L(lang, "Голосов маловато — победителя нет.", "Not enough votes — no winner this week."))
-        lines.append("\n" + L(lang, "Новый конкурс начался — кидай эдиты с #edit 🔥", "A new contest has started — post edits with #edit 🔥"))
+            lines.append("\n" + L(lang, "В этот раз голосов не хватило, поэтому победителя нет.", "There weren’t enough votes this time, so there’s no winner."))
+        lines.append("\n" + L(lang, "Новый конкурс уже идёт. Добавь #edit к работе, чтобы участвовать.", "The next contest is open. Add #edit to your post to enter."))
         try:
             sent = await send_to(bot, cid, "announce", "\n".join(lines))
             await bot.pin_chat_message(cid, sent.message_id, disable_notification=True)
@@ -1167,7 +1158,7 @@ async def cmd_contest(update, context):
     items = sorted(DATA["edits"].items(), key=lambda x: len(x[1]["up"]) - len(x[1]["down"]), reverse=True)
     if not items:
         await say(context.bot, update.effective_message,
-                  L(lang, "Пока нет эдитов. Кидай с хештегом #edit 🎥", "No edits yet. Post with #edit 🎥"))
+                  L(lang, "Работ пока нет. Будь первым — добавь #edit к своему посту.", "No entries yet. Be the first to post with #edit."))
         return
     lines = ["📊 " + L(lang, "<b>Топ эдитов недели:</b>", "<b>Top edits of the week:</b>"), ""] + top_lines(items, lang, 3)
     await say(context.bot, update.effective_message, "\n".join(lines))
@@ -1200,7 +1191,8 @@ async def cmd_top(update, context):
     arr = ranking()[:10]
     if not arr:
         await say(context.bot, update.effective_message,
-                  L(lang, "Рейтинг пока пуст. Кидай эдиты с #edit 🎥", "Leaderboard is empty. Post edits with #edit 🎥"))
+                  L(lang, "Пока никто не набрал очки. Отправь работу с #edit, чтобы попасть в рейтинг.",
+                    "No one has earned points yet. Post with #edit to get on the leaderboard."))
         return
     nums = ["🥇", "🥈", "🥉"] + [f"{i}." for i in range(4, 11)]
     lines = ["🏅 " + L(lang, "<b>Топ креаторов за всё время</b>", "<b>All-time top creators</b>"), ""]
@@ -1216,7 +1208,7 @@ def profile_text(uid, lang, tg_user=None):
     place_n = next((i + 1 for i, (k, _) in enumerate(arr) if k == str(uid)), None)
     out = [f"👤 <b>{esc(d['name'])}</b>",
            lab(lang, "🏅", "Ранг", "Rank") + f"<b>{rname(ri, lang)}</b>",
-           lab(lang, "🔥", "Огоньков", "Fire") + f"<b>{d['fire']}</b>",
+           lab(lang, "🔥", "Очки", "Points") + f"<b>{d['fire']}</b>",
            lab(lang, "🎬", "Эдитов", "Edits") + f"<b>{d['edits']}</b>",
            lab(lang, "🏆", "Побед в конкурсах", "Contest wins") + f"<b>{d['wins']}</b>",
            lab(lang, "⚔️", "Побед в дуэлях", "Duel wins") + f"<b>{d.get('duel_wins', 0)}</b>",
@@ -1241,7 +1233,8 @@ async def cmd_hall(update, context):
     hall = DATA["hall"][-15:][::-1]
     if not hall:
         await say(context.bot, update.effective_message,
-                  L(lang, "🏛 Зал славы пока пуст.", "🏛 Hall of fame is empty so far."))
+                  L(lang, "Пока здесь никого нет. Победители появятся после конкурса.",
+                    "No winners here yet. The first one will appear after a contest."))
         return
     lines = ["🏛 " + L(lang, "<b>Зал славы KAMLY HUB</b>", "<b>KAMLY HUB Hall of Fame</b>"), ""]
     for h in hall:
@@ -1274,8 +1267,8 @@ def challenge_text(c, lang):
     if c.get("track"):
         ru += f"🎵 Трек: <b>{esc(c['track'])}</b>\n"
         en += f"🎵 Track: <b>{esc(c['track'])}</b>\n"
-    ru += f"\nКидай эдит с <code>#edit</code> до воскресенья {CONTEST_HOUR}:00 — тег «{WINNER_TAG_RU}» ждёт лучшего 🔥"
-    en += f"\nPost your edit with <code>#edit</code> before Sunday {CONTEST_HOUR}:00 — the “{WINNER_TAG_EN}” tag awaits the best 🔥"
+    ru += f"\nУчаствуй: добавь <code>#edit</code> к работе и отправь её до воскресенья, {CONTEST_HOUR}:00. Победитель получит тег «{WINNER_TAG_RU}»."
+    en += f"\nTo take part, add <code>#edit</code> to your post before Sunday at {CONTEST_HOUR}:00. The winner gets the “{WINNER_TAG_EN}” tag."
     return L(lang, ru, en)
 
 
@@ -1309,9 +1302,23 @@ async def post_challenge(bot):
 async def cmd_challenge(update, context):
     lang = cl(update)
     c = DATA.get("challenge")
-    await say(context.bot, update.effective_message,
-              challenge_text(c, lang) if c else L(lang, "Челлендж выходит каждый понедельник ⚡",
-                                                  "The challenge drops every Monday ⚡"))
+    if not c:
+        await say(context.bot, update.effective_message,
+                  L(lang, "Новый челлендж появится в понедельник.",
+                    "The next challenge will be posted on Monday."))
+        return
+
+    text = challenge_text(c, lang)
+    file_id = c.get("file_id")
+    if file_id:
+        kwargs = {}
+        thread_id = thread_of(update.effective_message)
+        if thread_id:
+            kwargs["message_thread_id"] = thread_id
+        await context.bot.send_audio(update.effective_chat.id, file_id,
+                                     caption=text, parse_mode=HTML, **kwargs)
+    else:
+        await say(context.bot, update.effective_message, text)
 
 
 async def cmd_newchallenge(update, context):
@@ -1399,18 +1406,18 @@ async def cmd_duel(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 opp = (uid, DATA["users"][str(uid)]["name"])
     if not opp:
         await m.reply_text(L(lang,
-                             "⚔️ Вызови соперника: <code>/duel @ник</code> или ответь командой на его сообщение.\n"
-                             "Если бот не знает ник — соперник должен хоть раз написать в чат.",
-                             "⚔️ Challenge someone: <code>/duel @name</code> or reply to their message.\n"
-                             "If the bot doesn't know the name — they must write in the chat once."),
+                             "Чтобы вызвать на дуэль, напиши <code>/duel @ник</code> или ответь этой командой на сообщение.\n"
+                             "Если бот пока не знает человека, попроси его написать в чате.",
+                             "Use <code>/duel @name</code> or reply to someone’s message with the command.\n"
+                             "If the bot doesn’t know them yet, ask them to post in the chat first."),
                            parse_mode=HTML)
         return
     if opp[0] == a.id:
-        await m.reply_text(L(lang, "С самим собой драться нельзя 😏", "You can't duel yourself 😏"))
+        await m.reply_text(L(lang, "Самого себя вызвать не получится.", "You can’t challenge yourself."))
         return
     if duel_busy(a.id) or duel_busy(opp[0]):
-        await m.reply_text(L(lang, "Один из вас уже в дуэли. Дождитесь конца или завершите досрочно.",
-                             "One of you is already in a duel. Wait for it to end or finish it early."))
+        await m.reply_text(L(lang, "Кто-то из вас уже участвует в дуэли. Дождитесь её окончания или завершите её вместе.",
+                             "One of you is already in a duel. Wait for it to end, or agree to finish it early."))
         return
     DATA["counters"]["duel"] += 1
     did = str(DATA["counters"]["duel"])
@@ -1435,10 +1442,10 @@ async def on_duel_btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
     d = DATA["duels"].get(did)
     lang = (d or {}).get("lang", "ru")
     if not d or d["state"] != "pending":
-        await q.answer(L(lang, "Вызов уже неактуален.", "This challenge is no longer valid."), show_alert=True)
+        await q.answer(L(lang, "Этот вызов уже закрыт.", "This challenge is no longer open."), show_alert=True)
         return
     if q.from_user.id != d["b"]["id"]:
-        await q.answer(L(lang, "Это вызов не для тебя 🙂", "This challenge isn't for you 🙂"), show_alert=True)
+        await q.answer(L(lang, "Принять или отклонить вызов может только приглашённый участник.", "Only the invited person can accept or decline."), show_alert=True)
         return
     if act == "dec":
         d["state"], d["ended"] = "cancelled", time.time()
@@ -1451,12 +1458,12 @@ async def on_duel_btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await q.answer()
     head = f"⚔️ <b>{L(lang, 'Дуэль', 'Duel')} #{did}</b>\n{duel_names(d)}\n\n"
     if DATA["tracks"]:
-        await safe_edit(q, head + L(lang, "🎵 <b>Шаг 1/2:</b> выберите трек для эдита (любой из дуэлянтов).",
-                                    "🎵 <b>Step 1/2:</b> pick the track for the edit (either duelist)."), track_kb(did, 0))
+        await safe_edit(q, head + L(lang, "<b>Шаг 1 из 2:</b> выберите трек для дуэли.",
+                                    "<b>Step 1 of 2:</b> choose a track for the duel."), track_kb(did, 0))
     else:
         d["track"] = "free"
-        await safe_edit(q, head + L(lang, "🎨 <b>Выберите стиль эдита</b> (любой из дуэлянтов):",
-                                    "🎨 <b>Pick the edit style</b> (either duelist):"), style_kb(did))
+        await safe_edit(q, head + L(lang, "<b>Выберите стиль</b> для работ:",
+                                    "<b>Choose a style</b> for the entries:"), style_kb(did))
 
 
 async def on_duel_pick(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -1465,10 +1472,10 @@ async def on_duel_pick(update: Update, context: ContextTypes.DEFAULT_TYPE):
     d = DATA["duels"].get(did)
     lang = (d or {}).get("lang", "ru")
     if not d or d["state"] != "setup":
-        await q.answer(L(lang, "Уже неактуально.", "No longer valid."), show_alert=True)
+        await q.answer(L(lang, "Настройка этой дуэли уже закрыта.", "This duel is no longer being set up."), show_alert=True)
         return
     if q.from_user.id not in (d["a"]["id"], d["b"]["id"]):
-        await q.answer(L(lang, "Выбирают только участники дуэли.", "Only duelists can choose."), show_alert=True)
+        await q.answer(L(lang, "Трек и стиль выбирают участники дуэли.", "Only the duelists can choose the track and style."), show_alert=True)
         return
     head = f"⚔️ <b>{L(lang, 'Дуэль', 'Duel')} #{did}</b>\n{duel_names(d)}\n\n"
     if kind == "dp":
@@ -1488,12 +1495,12 @@ async def on_duel_pick(update: Update, context: ContextTypes.DEFAULT_TYPE):
             else:
                 idx = random.randrange(len(tr)) if val == "r" else int(val)
                 if idx >= len(tr):
-                    await q.answer("?", show_alert=True)
+                    await q.answer(L(lang, "Этот трек уже недоступен. Выбери другой.", "That track is no longer available. Pick another."), show_alert=True)
                     return
                 d["track"] = {"title": tr[idx]["title"], "file_id": tr[idx]["file_id"]}
         save()
         await q.answer()
-        await safe_edit(q, head + L(lang, "🎨 <b>Шаг 2/2:</b> выберите стиль эдита:", "🎨 <b>Step 2/2:</b> pick the edit style:"),
+        await safe_edit(q, head + L(lang, "<b>Шаг 2 из 2:</b> выберите стиль:", "<b>Step 2 of 2:</b> choose a style:"),
                         style_kb(did))
         return
     if kind == "ds":
@@ -1515,9 +1522,9 @@ async def start_duel(bot, did):
     st = d["style"]
     text = (f"⚔️ <b>{L(lang, 'Дуэль', 'Duel')} #{did} {L(lang, 'началась!', 'has started!')}</b>\n\n{duel_names(d)}\n"
             + L(lang, f"🎵 Трек: <b>{esc(track_ru)}</b>\n🎨 Стиль: <b>{st[0]}</b>\n⏳ Дедлайн: <b>{fmt_ts(d['deadline'])}</b>\n\n"
-                      "Кидайте эдит в чат с хештегом <code>#duel</code>. Когда оба эдита будут готовы — откроется голосование.",
+                      "Отправьте работу в чат с тегом <code>#duel</code>. Когда будут обе, начнётся голосование.",
                 f"🎵 Track: <b>{esc(track_en)}</b>\n🎨 Style: <b>{st[1]}</b>\n⏳ Deadline: <b>{fmt_ts(d['deadline'])}</b>\n\n"
-                "Post your edit in the chat with <code>#duel</code>. When both edits are in, voting opens."))
+                "Post your edit in the chat with <code>#duel</code>. Voting starts once both are in."))
     await edit_by_id(bot, d["chat"], d["msg_id"], text, duel_kb(did))
     if isinstance(tr, dict):
         try:
@@ -1539,7 +1546,7 @@ async def handle_duel_sub(m, context):
             if len(d["subs"]) == 2:
                 await start_voting(context.bot, did)
             else:
-                await m.reply_text(L(lang, "✅ Эдит для дуэли принят! Ждём соперника.", "✅ Duel edit received! Waiting for the opponent."))
+                await m.reply_text(L(lang, "Работу принял. Ждём эдит от соперника.", "Got your edit. Waiting for your opponent now."))
             return
 
 
@@ -1569,21 +1576,21 @@ async def on_duel_vote(update: Update, context: ContextTypes.DEFAULT_TYPE):
     d = DATA["duels"].get(did)
     lang = (d or {}).get("lang", "ru")
     if not d or d["state"] != "voting":
-        await q.answer(L(lang, "Голосование закрыто.", "Voting is closed."), show_alert=True)
+        await q.answer(L(lang, "Голосование уже закрыто.", "Voting has closed."), show_alert=True)
         return
     uid = q.from_user.id
     if uid in (d["a"]["id"], d["b"]["id"]):
-        await q.answer(L(lang, "Участники дуэли не голосуют 😏", "Duelists can't vote 😏"), show_alert=True)
+        await q.answer(L(lang, "Участники дуэли не могут голосовать за работы.", "The duelists can’t vote on the entries."), show_alert=True)
         return
     other = "b" if side == "a" else "a"
     if uid in d["votes"][side]:
         d["votes"][side].remove(uid)
-        msg = L(lang, "Голос убран", "Vote removed")
+        msg = L(lang, "Голос снят.", "Vote removed.")
     else:
         d["votes"][side].append(uid)
         if uid in d["votes"][other]:
             d["votes"][other].remove(uid)
-        msg = L(lang, "Голос принят ✅", "Vote counted ✅")
+        msg = L(lang, "Голос учтён.", "Vote counted.")
     save()
     try:
         await q.edit_message_reply_markup(duel_kb(did))
@@ -1598,20 +1605,20 @@ async def on_duel_end(update: Update, context: ContextTypes.DEFAULT_TYPE):
     d = DATA["duels"].get(did)
     lang = (d or {}).get("lang", "ru")
     if not d or d["state"] not in ("active", "voting"):
-        await q.answer(L(lang, "Дуэль уже завершена.", "The duel is already over."), show_alert=True)
+        await q.answer(L(lang, "Эта дуэль уже завершена.", "This duel has already ended."), show_alert=True)
         return
     uid = q.from_user.id
     if uid not in (d["a"]["id"], d["b"]["id"]):
-        await q.answer(L(lang, "Только участники дуэли.", "Duelists only."), show_alert=True)
+        await q.answer(L(lang, "Завершить дуэль могут только её участники.", "Only the duelists can end it."), show_alert=True)
         return
     d.setdefault("end", [])
     if uid in d["end"]:
-        await q.answer(L(lang, "Ты уже согласился. Ждём соперника.", "You already agreed. Waiting for the opponent."), show_alert=True)
+        await q.answer(L(lang, "Ты уже согласился. Теперь нужен ответ соперника.", "You’ve agreed. Now we need your opponent’s answer."), show_alert=True)
         return
     d["end"].append(uid)
     save()
     if len(d["end"]) >= 2:
-        await q.answer(L(lang, "Дуэль завершена по согласию.", "Duel ended by mutual agreement."))
+        await q.answer(L(lang, "Оба согласились — завершаю дуэль.", "You both agreed. The duel is over."))
         if d["state"] == "voting":
             await finish_duel(context.bot, did, early=True)
         else:
@@ -1625,7 +1632,7 @@ async def on_duel_end(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await q.edit_message_reply_markup(duel_kb(did))
     except BadRequest:
         pass
-    await q.answer(L(lang, "Согласие принято 1/2. Нужно согласие соперника.", "Agreement 1/2. The opponent must agree too."))
+    await q.answer(L(lang, "Твоё согласие записал. Ждём ответа второго участника.", "Got it. Waiting for the other duelist."))
 
 
 async def finish_duel(bot, did, walkover=None, early=False):
@@ -1710,8 +1717,8 @@ def anon_text(aid, a, lang):
     star = L(lang, f"⭐ Средняя: <b>{avg:.1f}</b> ({n} оц.)", f"⭐ Average: <b>{avg:.1f}</b> ({n} ratings)") if n \
         else L(lang, "⭐ Оценок пока нет", "⭐ No ratings yet")
     return (f"🎬 <b>{L(lang, 'Анонимный эдит', 'Anonymous edit')} #{aid}</b>\n{star}\n\n"
-            + L(lang, "Оцени от 1 до 10 👇\n💬 Комментарий: ответь реплаем — бот перешлёт его автору.",
-                "Rate from 1 to 10 👇\n💬 Comment: reply to this message — the bot forwards it to the author."))
+            + L(lang, "Поставь оценку от 1 до 10.\nЧтобы оставить комментарий, ответь на этот пост — я передам его автору.",
+                "Rate it from 1 to 10.\nTo leave a comment, reply to this post and I’ll pass it on to the creator."))
 
 
 def anon_kb(aid, lang):
@@ -1726,10 +1733,8 @@ async def ask_edit(message, context, user):
     lang = ulang(user.id) or guess_lang(user)
     context.user_data["awaiting_edit"] = True
     await message.reply_text(L(lang,
-                               "🎬 <b>Анонимная оценка эдита</b>\n\nПришли эдит: видео, гифку, фото или ссылку на TikTok-видео. "
-                               "Я выложу его в чат без твоего имени, а оценки и комментарии пришлю сюда.\n\nОтмена: /cancel",
-                               "🎬 <b>Anonymous edit rating</b>\n\nSend your edit: video, gif, photo or a TikTok video link. "
-                               "I'll post it in the chat without your name and send ratings and comments here.\n\nCancel: /cancel"),
+                               "🎬 <b>Анонимный фидбек</b>\n\nПришли эдит — я размещу работу в чате без имени, а оценки и комментарии пришлю тебе сюда.\n\nПередумал(а)? Напиши /cancel.",
+                               "🎬 <b>Anonymous feedback</b>\n\nSend your edit and I’ll post it in the chat without your name. I’ll send the ratings and comments back here.\n\nChanged your mind? Send /cancel."),
                              parse_mode=HTML)
 
 
@@ -1739,25 +1744,26 @@ async def submit_anon(update: Update, context: ContextTypes.DEFAULT_TYPE):
     last = DATA["anon_last"].get(str(u.id), 0)
     if time.time() - last < ANON_COOLDOWN:
         wait = int((ANON_COOLDOWN - (time.time() - last)) / 60) + 1
-        await m.reply_text(L(lang, f"⏳ Подожди ещё ~{wait} мин.", f"⏳ Wait ~{wait} more min."))
+        await m.reply_text(L(lang, f"Ты недавно уже отправлял(а) работу. Попробуй ещё раз примерно через {wait} мин.",
+                             f"You sent an edit recently. Try again in about {wait} min."))
         context.user_data["awaiting_edit"] = False
         return
     target = await member_chat(bot, u.id)
     if not target:
         link = CHATS[HUB_ID]["link"]
-        await m.reply_text(L(lang, "Сначала вступи в чат KAMLY HUB 👇", "Join KAMLY HUB first 👇"),
+        await m.reply_text(L(lang, "Чтобы отправить работу, сначала вступи в KAMLY HUB.", "Join KAMLY HUB before sending an edit."),
                            reply_markup=Kb([[Btn("💬 KAMLY HUB", url=link)]]))
         return
     kinds = [classify(l) for l in extract_links(m)]
     if any(k != "ok" for k in kinds):
-        await m.reply_text(L(lang, "❌ Чужие ссылки нельзя. Ссылка на TikTok-видео или файл — можно.",
-                             "❌ Third-party links aren't allowed. TikTok video links or files are fine."))
+        await m.reply_text(L(lang, "Эта ссылка не подходит. Можно прислать сам файл или ссылку на TikTok-видео.",
+                             "That link won’t work here. Send the file itself or a TikTok video link."))
         return
     text = m.text or m.caption or ""
     media = m.video or m.animation or m.photo or m.document or m.video_note
     if not media and not (m.text and URL_RE.search(text)):
-        await m.reply_text(L(lang, "Пришли видео, гифку, фото или ссылку на TikTok-видео. Отмена: /cancel",
-                             "Send a video, gif, photo or TikTok video link. Cancel: /cancel"))
+        await m.reply_text(L(lang, "Пришли видео, гифку, фото или ссылку на TikTok. Чтобы отменить, напиши /cancel.",
+                             "Send a video, GIF, photo or TikTok link. To cancel, send /cancel."))
         return
     clang = lang_of(target, "review")
     th = DATA["topics"].get(str(target), {}).get("review")
@@ -1771,7 +1777,7 @@ async def submit_anon(update: Update, context: ContextTypes.DEFAULT_TYPE):
                                       reply_markup=anon_kb(aid, clang),
                                       reply_parameters=ReplyParameters(message_id=cm.message_id), **kw)
     except Exception as e:
-        await m.reply_text(f"⚠️ {e}")
+        await m.reply_text("Не получилось отправить работу. Попробуй ещё раз чуть позже.")
         return
     a["card_id"] = card.message_id
     DATA["anon"][aid] = a
@@ -1781,8 +1787,8 @@ async def submit_anon(update: Update, context: ContextTypes.DEFAULT_TYPE):
     DATA["stats"]["anon"] += 1
     save()
     context.user_data["awaiting_edit"] = False
-    await m.reply_text(L(lang, f"✅ Эдит #{aid} анонимно отправлен в чат! Оценки и комментарии придут сюда.",
-                         f"✅ Edit #{aid} was posted anonymously! Ratings and comments will arrive here."))
+    await m.reply_text(L(lang, f"Работа #{aid} уже в чате. Когда появятся оценки и комментарии, пришлю их сюда.",
+                         f"Edit #{aid} is in the chat. I’ll send the ratings and comments here as they come in."))
 
 async def on_rate(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query
@@ -1790,11 +1796,11 @@ async def on_rate(update: Update, context: ContextTypes.DEFAULT_TYPE):
     a = DATA["anon"].get(aid)
     lang = ulang(q.from_user.id) or place(q.message)[3]
     if not a:
-        await q.answer(L(lang, "Оценка закрыта.", "Rating closed."), show_alert=True)
+        await q.answer(L(lang, "Сбор оценок уже закрыт.", "Ratings are closed for this edit."), show_alert=True)
         return
     uid = q.from_user.id
     if uid == a["author_id"]:
-        await q.answer(L(lang, "Свой эдит оценивать нельзя 🙂", "You can't rate your own edit 🙂"), show_alert=True)
+        await q.answer(L(lang, "Свою работу оценить нельзя.", "You can’t rate your own edit."), show_alert=True)
         return
     new = str(uid) not in a["ratings"]
     a["ratings"][str(uid)] = int(score)
@@ -1803,7 +1809,7 @@ async def on_rate(update: Update, context: ContextTypes.DEFAULT_TYPE):
     save()
     clang = a.get("lang", "ru")
     await safe_edit(q, anon_text(aid, a, clang), anon_kb(aid, clang))
-    await q.answer(L(lang, f"Оценка {score}/10 принята ✅", f"Rating {score}/10 counted ✅"))
+    await q.answer(L(lang, f"Оценка {score}/10 учтена.", f"Your {score}/10 rating is in."))
     avg, n = anon_avg(a)
     alang = ulang(a["author_id"]) or "ru"
     try:
@@ -1817,14 +1823,14 @@ async def on_rate(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def on_rate_help(update: Update, context: ContextTypes.DEFAULT_TYPE):
     lang = ulang(update.callback_query.from_user.id) or "bi"
-    await update.callback_query.answer(L(lang, "Ответь реплаем на этот эдит — бот перешлёт текст автору.",
-                                         "Reply to this edit — the bot forwards your text to the author."), show_alert=True)
+    await update.callback_query.answer(L(lang, "Ответь на пост с работой — я передам твой комментарий автору.",
+                                         "Reply to the post with the edit and I’ll pass your comment to its creator."), show_alert=True)
 
 
 async def on_rate_delete(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query
     if not await is_admin(context.bot, q.from_user.id):
-        await q.answer("Admins only", show_alert=True)
+        await q.answer("Эту работу может удалить только администратор.", show_alert=True)
         return
     aid = q.data.split("|")[1]
     a = DATA["anon"].pop(aid, None)
@@ -1838,7 +1844,7 @@ async def on_rate_delete(update: Update, context: ContextTypes.DEFAULT_TYPE):
             except Exception:
                 pass
         save()
-    await q.answer("OK")
+    await q.answer("Готово.")
 
 
 async def on_reply_comment(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -1886,16 +1892,12 @@ async def cmd_who(update, context):
 
 # ============================ ПАРТНЁРКА ============================
 def ref_main_text(lang):
-    ru = ("🤝 <b>ПАРТНЁРСКАЯ ПРОГРАММА KAMLY HUB</b>\n\n"
-          "Хочешь не просто сидеть в KAMLY HUB, а качать наше комьюнити и расширять аудиторию андеграундных эдиторов? "
-          "Залетай в реферальную программу!\n\n"
-          "Приглашай единомышленников, занимай топ креаторов, забирай админки и эксклюзивные бонусы от основателя.\n\n"
-          "👇 Получить свою персональную реферальную ссылку:")
-    en = ("🤝 <b>KAMLY HUB PARTNER PROGRAM</b>\n\n"
-          "Want to do more than sit in KAMLY HUB — grow our community and expand the audience of underground editors? "
-          "Join the referral program!\n\n"
-          "Invite like-minded people, climb the top creators, and win admin spots and exclusive bonuses from the founder.\n\n"
-          "👇 Get your personal referral link:")
+    ru = ("🤝 <b>Приглашай друзей в KAMLY HUB</b>\n\n"
+          "Поделись своей ссылкой с теми, кому тоже интересны эдиты и манга. За каждого нового участника начисляются огоньки.\n\n"
+          "Ссылку и свою статистику найдёшь в кнопках ниже.")
+    en = ("🤝 <b>Bring a friend to KAMLY HUB</b>\n\n"
+          "Share your link with people who are into edits and manga. You’ll earn fire points for each new member.\n\n"
+          "Your link and stats are in the buttons below.")
     return L(lang, ru, en)
 
 
@@ -1941,7 +1943,7 @@ def ref_top_text(lang):
     arr = sorted(((k, u) for k, u in DATA["users"].items() if u.get("refs", 0) > 0),
                  key=lambda x: x[1]["refs"], reverse=True)[:10]
     if not arr:
-        return L(lang, "Пока никто никого не пригласил. Будь первым! 🔗", "Nobody has invited anyone yet. Be the first! 🔗")
+        return L(lang, "Пока никто не приглашал друзей. Будешь первым?", "No invites yet. Want to be the first?")
     lines = ["🏆 " + L(lang, "<b>Топ пригласивших</b>", "<b>Top inviters</b>"), ""]
     for i, (k, u) in enumerate(arr, 1):
         lines.append(f"{i}. {esc(u['name'])} — {u['refs']}")
@@ -1949,26 +1951,16 @@ def ref_top_text(lang):
 
 
 def ref_guide_text(lang, link):
-    ru = ("❓ <b>Как пригласить больше людей</b>\n\n"
-          "Твоя ссылка:\n" + link + "\n\n"
-          "🎵 <b>TikTok</b>\n• Добавь ссылку в профиль (описание/поле ссылки, если доступно) и напиши «наш чат эдиторов — по ссылке в профиле».\n"
-          "• Сними сторис/видео: «Хочешь оценку своих эдитов? Заходи в KAMLY HUB» и закрепи комментарий со ссылкой.\n"
-          "• Отвечай на вопросы «где исходник / как сделать такой эдит» и зови в чат.\n\n"
-          "📲 <b>Telegram и другие соцсети</b>\n• Выложи ссылку в свой канал, сторис и био.\n"
-          "• Поделись в профильных чатах там, где это разрешено правилами.\n• Пиши лично друзьям-эдиторам.\n\n"
-          "💡 <b>Шаблон текста:</b>\n«Андеграундное комьюнити эдиторов KAMLY HUB ⛓️ Конкурсы, дуэли, ранги и разбор работ. Залетай: "
+    ru = ("<b>Твоя ссылка</b>\n" + link + "\n\n"
+          "Добавь её в профиль или поделись с друзьями, которым нравятся эдиты. В Telegram отправляй её только туда, где это уместно и разрешено правилами.\n\n"
+          "Если пригодится, можно написать так:\n«Залетай в KAMLY HUB — здесь делимся эдитами и помогаем друг другу с фидбеком: "
           + link + "»\n\n"
-          "⚠️ Не спамь по чужим чатам и не накручивай — боты и фейки не засчитываются при выдаче админок.")
-    en = ("❓ <b>How to invite more people</b>\n\n"
-          "Your link:\n" + link + "\n\n"
-          "🎵 <b>TikTok</b>\n• Put the link in your profile (bio/link field if available) and say “our editors chat — link in bio”.\n"
-          "• Make a story/video: “Want feedback on your edits? Join KAMLY HUB” and pin a comment with the link.\n"
-          "• Answer “where's the source / how to make this edit” questions and invite people to the chat.\n\n"
-          "📲 <b>Telegram and other socials</b>\n• Post the link in your channel, stories and bio.\n"
-          "• Share it in relevant chats where the rules allow it.\n• Message editor friends directly.\n\n"
-          "💡 <b>Text template:</b>\n“Underground editors community KAMLY HUB ⛓️ Contests, duels, ranks and feedback. Join: "
+          "Пожалуйста, не рассылай ссылку по чужим чатам без спроса.")
+    en = ("<b>Your invite link</b>\n" + link + "\n\n"
+          "Add it to your profile or share it with friends who are into edits. In Telegram, only post it where it’s welcome and allowed.\n\n"
+          "If you need a caption, try this:\n“Join us at KAMLY HUB — we share edits and give each other feedback: "
           + link + "”\n\n"
-          "⚠️ Don't spam other chats or cheat — bots and fake accounts don't count for admin spots.")
+          "Please don’t drop the link in other chats without asking first.")
     return L(lang, ru, en)
 
 async def on_ref_btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -1982,12 +1974,12 @@ async def on_ref_btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
         try:
             link = await get_ref_link(context.bot, uid)
         except Exception as e:
-            await q.message.reply_text(L(lang, f"Не получилось создать ссылку: {e}\n(боту нужны права админа с приглашением участников)",
-                                         f"Couldn't create the link: {e}\n(the bot needs admin rights to invite users)"))
+        await q.message.reply_text(L(lang, "Не получилось создать ссылку. Проверь, что у бота есть право приглашать участников.",
+                                         "I couldn’t create the link. Check that the bot can invite members."))
             return
         d = get_user(uid)
         await q.message.reply_text(
-            L(lang, "🔗 <b>Твоя персональная ссылка</b>\n\n", "🔗 <b>Your personal link</b>\n\n") + link + "\n\n"
+            L(lang, "Вот твоя ссылка:\n\n", "Here’s your invite link:\n\n") + link + "\n\n"
             + L(lang, f"👥 Приглашено: <b>{d.get('refs', 0)}</b> · за каждого +{REF_FIRE} 🔥",
                 f"👥 Invited: <b>{d.get('refs', 0)}</b> · +{REF_FIRE} 🔥 for each"),
             parse_mode=HTML, link_preview_options=NOPREV, reply_markup=ref_kb(lang, back=False))
@@ -2007,7 +1999,7 @@ async def cmd_invite(update, context):
     if update.effective_chat.type != "private":
         lang = cl(update)
         kb = Kb([[Btn(L(lang, "🤝 Партнёрка", "🤝 Referral"), url=f"https://t.me/{context.bot.username}?start=ref")]])
-        await say(context.bot, update.effective_message, L(lang, "Партнёрка и твоя ссылка — в личке 👇", "Referral program and your link — in DM 👇"), reply_markup=kb)
+        await say(context.bot, update.effective_message, L(lang, "Ссылку для приглашений можно получить в личке бота.", "Get your invite link in a private chat with the bot."), reply_markup=kb)
         return
     lang = ulang(update.effective_user.id) or guess_lang(update.effective_user)
     await update.message.reply_text(ref_main_text(lang), parse_mode=HTML, reply_markup=ref_kb(lang))
@@ -2050,15 +2042,14 @@ def lang_kb():
 
 def main_text(lang, name):
     return L(lang,
-             f"👋 Привет, <b>{esc(name)}</b>! Я — бот <b>KAMLY HUB</b> ⛓️\n\nСлежу за порядком в чатах эдиторов, веду конкурсы, дуэли, ранги и партнёрку.\n\n"
-             "🎬 Хочешь честную оценку? Жми «Оценить эдит» — работа уйдёт в чат анонимно, а оценки 1–10 и комментарии придут тебе.",
-             f"👋 Hi, <b>{esc(name)}</b>! I'm the <b>KAMLY HUB</b> bot ⛓️\n\nI keep editor chats in order and run contests, duels, ranks and the referral program.\n\n"
-             "🎬 Want honest feedback? Press “Rate edit” — your work goes to the chat anonymously, ratings 1–10 and comments come back to you.")
+             f"Привет, <b>{esc(name)}</b>. Я помогаю KAMLY HUB с конкурсами, дуэлями и фидбеком.\n\n"
+             "Хочешь узнать, что думают о твоём эдите? Отправь его на анонимную оценку — работа появится в чате, а оценки и комментарии я пришлю сюда.",
+             f"Hi, <b>{esc(name)}</b>. I help run KAMLY HUB contests, duels and feedback.\n\n"
+             "Want to hear what people think of your edit? Send it for anonymous ratings. It’ll appear in the chat, and I’ll bring the ratings and comments back here.")
 
 
 def main_kb(lang):
     rows = [[Btn(L(lang, "🎬 Оценить эдит", "🎬 Rate edit"), callback_data="m|rate")],
-            [Btn(L(lang, "🛒 Магазин XML", "🛒 XML shop"), callback_data="xo")],
             [Btn(L(lang, "🤝 Партнёрка", "🤝 Referral"), callback_data="m|ref"),
              Btn(L(lang, "🏅 Мой профиль", "🏅 My profile"), callback_data="m|me")],
             [Btn(L(lang, "📖 Команды", "📖 Commands"), callback_data="m|cmds"),
@@ -2073,7 +2064,7 @@ def main_kb(lang):
         row.append(Btn("🎵 TikTok", url=TIKTOK_LINK))
     rows.append(row)
     rows.append([Btn(L(lang, "📜 Правила", "📜 Rules"), callback_data="m|rules"),
-                 Btn("🌐 Language", callback_data="m|lang")])
+             Btn(L(lang, "🌐 Язык", "🌐 Language"), callback_data="m|lang")])
     return Kb(rows)
 
 
@@ -2092,9 +2083,7 @@ async def show_screen(message, context, user, arg):
     elif arg == "rate":
         await ask_edit(message, context, user)
     elif arg == "lang":
-        await message.reply_text("🌐 Выбери язык / Choose language:", reply_markup=lang_kb())
-    elif arg == "shop":
-        await send_shop(context.bot, message.chat_id, user)
+        await message.reply_text(L(lang, "Выбери язык:", "Choose a language:"), reply_markup=lang_kb())
     else:
         await message.reply_text(main_text(lang, user.first_name), parse_mode=HTML, reply_markup=main_kb(lang))
 
@@ -2107,7 +2096,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     arg = context.args[0] if context.args else ""
     if not ulang(u.id):
         context.user_data["after"] = arg
-        await update.message.reply_text("🌐 Выбери язык / Choose your language:", reply_markup=lang_kb())
+        await update.message.reply_text("На каком языке тебе удобнее? / Which language works best for you?", reply_markup=lang_kb())
         return
     await show_screen(update.message, context, u, arg)
 
@@ -2117,7 +2106,7 @@ async def on_lang(update: Update, context: ContextTypes.DEFAULT_TYPE):
     lang = q.data.split("|")[1]
     get_user(q.from_user.id, q.from_user.full_name, q.from_user.username)["lang"] = lang
     save()
-    await q.answer("✅")
+    await q.answer()
     arg = context.user_data.pop("after", "")
     try:
         await q.message.delete()
@@ -2147,17 +2136,18 @@ async def on_menu(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif act == "rules":
         await safe_edit(q, rules_text(lang), back_kb(lang))
     elif act == "lang":
-        await safe_edit(q, "🌐 Выбери язык / Choose language:", lang_kb())
+        await safe_edit(q, "Выбери язык / Choose a language", lang_kb())
 
 
 async def cmd_language(update, context):
-    await update.effective_message.reply_text("🌐 Выбери язык / Choose language:", reply_markup=lang_kb())
+    await update.effective_message.reply_text("Выбери язык / Choose a language", reply_markup=lang_kb())
 
 
 async def cmd_cancel(update, context):
     context.user_data["awaiting_edit"] = False
     context.user_data.pop("pending_track", None)
-    await update.message.reply_text("✅")
+    await update.message.reply_text(L(ulang(update.effective_user.id) or guess_lang(update.effective_user),
+                                      "Хорошо, отменил.", "Okay, cancelled."))
 
 
 async def cmd_rate(update, context):
@@ -2170,27 +2160,13 @@ async def on_private(update: Update, context: ContextTypes.DEFAULT_TYPE):
     m, u = update.message, update.effective_user
     if not m or not u:
         return
-    cap = m.caption or ""
-    vid_doc = m.document and (m.document.mime_type or "").startswith("video")
-    if (m.video or vid_doc) and cap.strip().lower().startswith("#xml") and await is_admin(context.bot, u.id):
-        parsed = parse_xml_caption(cap)
-        if not parsed:
-            await m.reply_text("Формат подписи к видео:\n#xml\nНазвание\nЦена в звёздах (число)\nОписание (можно в несколько строк)\n\nили в одну строку: #xml Название | 150 | Описание")
-            return
-        title, price, desc = parsed
-        DATA["counters"]["xml"] = DATA["counters"].get("xml", 0) + 1
-        DATA["shop"].append({"id": DATA["counters"]["xml"], "title": title, "price": price, "desc": desc,
-                             "file_id": m.video.file_id if m.video else m.document.file_id})
-        save()
-        await m.reply_text(f"✅ XML «{title}» добавлен: {price} ⭐. Всего в магазине: {len(DATA['shop'])}")
-        return
     is_audio = bool(m.audio or (m.document and (m.document.mime_type or "").startswith("audio")))
     if context.user_data.get("awaiting_edit") and not is_audio:
         await submit_anon(update, context)
         return
     if not await is_admin(context.bot, u.id):
         if m.text:
-            await m.reply_text("/start")
+            await m.reply_text(L(ulang(u.id) or guess_lang(u), "Напиши /start, чтобы открыть меню.", "Send /start to open the menu."))
         return
     doc = m.document
     mime = (doc.mime_type or "") if doc else ""
@@ -2207,7 +2183,7 @@ async def on_private(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await m.reply_text(f"✅ Данные восстановлены: пользователей {len(DATA['users'])}, "
                                f"эдитов в конкурсе {len(DATA['edits'])}, побед в зале славы {len(DATA['hall'])}.")
         except Exception as e:
-            await m.reply_text(f"❌ Не получилось прочитать файл: {e}")
+            await m.reply_text("Не получилось прочитать этот файл. Проверь формат JSON и попробуй ещё раз.")
         return
     if m.audio or (doc and mime.startswith("audio")):
         a = m.audio or doc
@@ -2218,33 +2194,33 @@ async def on_private(update: Update, context: ContextTypes.DEFAULT_TYPE):
         pend = context.application.bot_data.setdefault("pending_tracks", {})
         pend[str(m.message_id)] = {"file_id": a.file_id, "title": title}
         kb = Kb([[Btn(g["short"], callback_data=f"tg|{m.message_id}|{k}")] for k, g in GENRES.items()])
-        await m.reply_text(f"🎵 «{title}»\nЖанр / Genre:", reply_markup=kb)
+        await m.reply_text(f"Добавил трек «{title}». Какой у него жанр?", reply_markup=kb)
     elif m.animation or (doc and mime in ("video/mp4", "image/gif")):
         DATA["gif"] = m.animation.file_id if m.animation else doc.file_id
         save()
-        await m.reply_text("✅ Гифка сохранена — будет под каждым постом канала.")
+        await m.reply_text("Гифку сохранил. Буду добавлять её к новым постам канала.")
 
 
 async def on_track_genre(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query
     if not await is_admin(context.bot, q.from_user.id):
-        await q.answer("Admins only", show_alert=True)
+        await q.answer("Это действие доступно только администраторам.", show_alert=True)
         return
     _, mid, gk = q.data.split("|")
     p = context.application.bot_data.get("pending_tracks", {}).pop(mid, None)
     if not p:
-        await q.answer("Send the track again", show_alert=True)
+        await q.answer("Не нашёл этот трек. Отправь его ещё раз.", show_alert=True)
         return
     DATA["tracks"].append({"file_id": p["file_id"], "title": p["title"], "genre": gk})
     save()
-    await safe_edit(q, f"✅ «{esc(p['title'])}» → <b>{GENRES[gk]['title']}</b>\nВсего треков: {len(DATA['tracks'])}")
+    await safe_edit(q, f"«{esc(p['title'])}» добавлен в жанр <b>{GENRES[gk]['title']}</b>. Всего треков: {len(DATA['tracks'])}.")
     await q.answer()
 
 async def cmd_tracks(update, context):
     if not await is_admin(context.bot, update.effective_user.id):
         return
     if not DATA["tracks"]:
-        await update.message.reply_text("Треков нет. Пришли аудиофайл — добавлю.")
+        await update.message.reply_text("Пока нет ни одного трека. Отправь аудиофайл, чтобы добавить первый.")
         return
     lines = ["🎵 <b>Треки:</b>\n"] + [f"{i}. {esc(t['title'])} — {GENRES.get(t['genre'], {}).get('short', '?')}"
                                       for i, t in enumerate(DATA["tracks"], 1)]
@@ -2258,9 +2234,9 @@ async def cmd_deltrack(update, context):
     if context.args and context.args[0].isdigit() and 1 <= int(context.args[0]) <= len(DATA["tracks"]):
         t = DATA["tracks"].pop(int(context.args[0]) - 1)
         save()
-        await update.message.reply_text(f"🗑 «{t['title']}»")
+        await update.message.reply_text(f"Убрал трек «{esc(t['title'])}».")
     else:
-        await update.message.reply_text("/deltrack 2  (список: /tracks)")
+        await update.message.reply_text("Укажи номер трека: /deltrack 2. Список — /tracks.")
 
 
 async def send_backup(bot, chat_id, caption="💾 Backup"):
@@ -2280,10 +2256,10 @@ async def cmd_autobackup(update, context):
     uid = update.effective_user.id
     if uid in DATA["backup_to"]:
         DATA["backup_to"].remove(uid)
-        await update.message.reply_text("🔕 Автобэкап выключен.")
+        await update.message.reply_text("Ежедневную копию больше не отправляю.")
     else:
         DATA["backup_to"].append(uid)
-        await update.message.reply_text("🔔 Автобэкап включён: раз в сутки пришлю файл с данными.")
+        await update.message.reply_text("Буду раз в день присылать тебе копию данных.")
     save()
 
 
@@ -2347,12 +2323,12 @@ async def post_init(app):
           ("hall", "Hall of fame"), ("ranks", "All ranks"), ("contest", "Top edits of the week"),
           ("challenge", "Weekly challenge"), ("duel", "Challenge to a duel"), ("invite", "Referral program"),
           ("reftop", "Top inviters"), ("guide", "Hub guide"), ("commands", "All commands"),
-          ("rules", "Rules"), ("language", "Language"), ("shop", "XML shop")]
+          ("rules", "Rules"), ("language", "Language")]
     ru = [("me", "Моя карточка и ранг"), ("top", "Рейтинг креаторов"), ("stats", "Статистика хаба"),
           ("hall", "Зал славы"), ("ranks", "Все ранги"), ("contest", "Топ эдитов недели"),
           ("challenge", "Челлендж недели"), ("duel", "Вызвать на дуэль"), ("invite", "Партнёрка"),
-          ("reftop", "Топ пригласивших"), ("guide", "Гайд по хабу"), ("commands", "Все команды"),
-          ("rules", "Правила"), ("language", "Язык"), ("shop", "Магазин XML")]
+          ("reftop", "Топ пригласивших"), ("guide", "Как устроен хаб"), ("commands", "Все команды"),
+          ("rules", "Правила"), ("language", "Язык")]
     try:
         await app.bot.set_my_commands([BotCommand(c, d) for c, d in en])
         await app.bot.set_my_commands([BotCommand(c, d) for c, d in ru], language_code="ru")
@@ -2366,46 +2342,15 @@ async def post_shutdown(app):
 
 # ============================ МАГАЗИН XML ============================
 def shop_caption(i, lang):
-    it = DATA["shop"][i]
-    n = len(DATA["shop"])
-    desc = it["desc"]
-    if len(desc) > 650:
-        desc = desc[:650] + "…"
-    return (f"🛒 <b>{esc(it['title'])}</b>\n\n{esc(desc)}\n\n"
-            + L(lang, "💰 Цена: ", "💰 Price: ") + f"<b>{it['price']} ⭐</b>\n📄 {i + 1}/{n}")
+    return ""
 def shop_kb(i, lang):
-    n = len(DATA["shop"])
-    it = DATA["shop"][i]
-    return Kb([[Btn("⬅️", callback_data=f"xs|{(i - 1) % n}"),
-                Btn(f"{i + 1}/{n}", callback_data=f"xs|{i}"),
-                Btn("➡️", callback_data=f"xs|{(i + 1) % n}")],
-               [Btn(L(lang, "🛒 Купить", "🛒 Buy"), callback_data=f"xb|{it['id']}")]])
+    return Kb([])
 async def send_shop(bot, chat_id, user):
-    lang = ulang(user.id) or guess_lang(user)
-    if not DATA["shop"]:
-        await bot.send_message(chat_id, L(lang, "🛒 Магазин XML скоро откроется!", "🛒 XML shop opens soon!"))
-        return
-    it = DATA["shop"][0]
-    await bot.send_video(chat_id, it["file_id"], caption=shop_caption(0, lang), parse_mode=HTML,
-                         reply_markup=shop_kb(0, lang))
+    return
 async def on_shop_open(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    q = update.callback_query
-    await q.answer()
-    await send_shop(context.bot, q.message.chat_id, q.from_user)
+    return
 async def on_shop_nav(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    q = update.callback_query
-    lang = ulang(q.from_user.id) or guess_lang(q.from_user)
-    if not DATA["shop"]:
-        await q.answer(L(lang, "Магазин пуст.", "The shop is empty."), show_alert=True)
-        return
-    i = int(q.data.split("|")[1]) % len(DATA["shop"])
-    it = DATA["shop"][i]
-    try:
-        await q.edit_message_media(InputMediaVideo(media=it["file_id"], caption=shop_caption(i, lang), parse_mode=HTML),
-                                   reply_markup=shop_kb(i, lang))
-    except BadRequest:
-        pass
-    await q.answer()
+    return
 async def owner_ids(bot):
     if OWNER_ID:
         return [OWNER_ID]
@@ -2419,77 +2364,15 @@ async def owner_ids(bot):
             pass
     return ids
 async def on_shop_buy(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    q = update.callback_query
-    u = q.from_user
-    lang = ulang(u.id) or guess_lang(u)
-    xid = int(q.data.split("|")[1])
-    it = next((x for x in DATA["shop"] if x["id"] == xid), None)
-    if not it:
-        await q.answer(L(lang, "Этот товар уже недоступен.", "This item is no longer available."), show_alert=True)
-        return
-    key = f"{u.id}:{xid}"
-    if time.time() - SHOP_LAST.get(key, 0) < 60:
-        await q.answer(L(lang, "Заявка уже отправлена, ждите ответа.", "Request already sent, please wait."), show_alert=True)
-        return
-    SHOP_LAST[key] = time.time()
-    DATA["orders"].append({"xml": xid, "title": it["title"], "price": it["price"],
-                           "user_id": u.id, "username": u.username or "", "ts": time.time()})
-    save()
-    await q.answer("✅")
-    await q.message.reply_text(L(lang,
-                                 f"✅ Заявка на «{esc(it['title'])}» передана автору. Скоро с тобой свяжутся.\nКонтакт для связи: {esc(OWNER_CONTACT)}",
-                                 f"✅ Your request for “{esc(it['title'])}” was sent to the author. They will contact you soon.\nContact: {esc(OWNER_CONTACT)}"),
-                               parse_mode=HTML)
-    uname = f"@{u.username}" if u.username else "—"
-    text = (f"🛒 <b>Новая заявка на XML</b>\n\n📦 {esc(it['title'])}\n💰 {it['price']} ⭐\n"
-            f"👤 {mention(u.id, u.full_name)} ({esc(uname)})\n🆔 <code>{u.id}</code>")
-    for oid in await owner_ids(context.bot):
-        try:
-            await context.bot.send_message(oid, text, parse_mode=HTML, link_preview_options=NOPREV)
-        except Exception as e:
-            print("shop notify error:", e)
+    return
 async def cmd_shop(update, context):
-    if update.effective_chat.type != "private":
-        lang = cl(update)
-        kb = Kb([[Btn(L(lang, "🛒 Магазин XML", "🛒 XML shop"), url=f"https://t.me/{context.bot.username}?start=shop")]])
-        await say(context.bot, update.effective_message, L(lang, "Магазин XML — в личке 👇", "XML shop — in DM 👇"), reply_markup=kb)
-        return
-    await send_shop(context.bot, update.effective_chat.id, update.effective_user)
+    return
 def parse_xml_caption(cap):
-    body = cap.strip()[4:].strip()
-    if not body:
-        return None
-    first = body.split("\n")[0]
-    try:
-        if "|" in first:
-            parts = [p.strip() for p in body.split("|", 2)]
-        else:
-            lines = [l.strip() for l in body.split("\n") if l.strip()]
-            parts = [lines[0], lines[1], "\n".join(lines[2:])]
-        title = parts[0]
-        price = int(re.sub(r"\D", "", parts[1]))
-        desc = parts[2] if len(parts) > 2 else ""
-        return (title, price, desc) if title and price > 0 else None
-    except Exception:
-        return None
+    return None
 async def cmd_xmls(update, context):
-    if not await is_admin(context.bot, update.effective_user.id):
-        return
-    if not DATA["shop"]:
-        await update.message.reply_text("Магазин пуст. Пришли видео с подписью:\n#xml\nНазвание\nЦена в звёздах\nОписание")
-        return
-    lines = ["🛒 <b>XML в магазине:</b>\n"] + [f"{i}. {esc(x['title'])} — {x['price']} ⭐" for i, x in enumerate(DATA["shop"], 1)]
-    lines.append("\nУдалить: <code>/delxml номер</code>")
-    await update.message.reply_text("\n".join(lines), parse_mode=HTML)
+    return
 async def cmd_delxml(update, context):
-    if not await is_admin(context.bot, update.effective_user.id):
-        return
-    if context.args and context.args[0].isdigit() and 1 <= int(context.args[0]) <= len(DATA["shop"]):
-        x = DATA["shop"].pop(int(context.args[0]) - 1)
-        save()
-        await update.message.reply_text(f"🗑 «{x['title']}»")
-    else:
-        await update.message.reply_text("/delxml 2  (список: /xmls)")
+    return
 
 def main():
     app = Application.builder().token(TOKEN).post_init(post_init).post_shutdown(post_shutdown).build()
@@ -2502,7 +2385,7 @@ def main():
                      ("cmds", cmd_commands), ("help", cmd_commands), ("contest", cmd_contest),
                      ("stats", cmd_stats), ("top", cmd_top), ("me", cmd_me), ("hall", cmd_hall),
                      ("ranks", cmd_ranks), ("challenge", cmd_challenge), ("invite", cmd_invite),
-                     ("reftop", cmd_reftop), ("language", cmd_language), ("shop", cmd_shop)]:
+                     ("reftop", cmd_reftop), ("language", cmd_language)]:
         H(CommandHandler(name, fn))
     # личка
     H(CommandHandler("start", start, filters=PRIV))
@@ -2510,8 +2393,6 @@ def main():
     H(CommandHandler("rate", cmd_rate, filters=PRIV))
     H(CommandHandler("tracks", cmd_tracks, filters=PRIV))
     H(CommandHandler("deltrack", cmd_deltrack, filters=PRIV))
-    H(CommandHandler("xmls", cmd_xmls, filters=PRIV))
-    H(CommandHandler("delxml", cmd_delxml, filters=PRIV))
     H(CommandHandler("backup", cmd_backup, filters=PRIV))
     H(CommandHandler("autobackup", cmd_autobackup, filters=PRIV))
     # чаты
@@ -2527,8 +2408,7 @@ def main():
                     (r"^(dt|dp|ds)\|", on_duel_pick), (r"^dv\|", on_duel_vote), (r"^de\|", on_duel_end),
                     (r"^r\|", on_rate), (r"^rc\|", on_rate_help), (r"^rd\|", on_rate_delete),
                     (r"^m\|", on_menu), (r"^lg\|", on_lang), (r"^ref\|", on_ref_btn),
-                    (r"^tg\|", on_track_genre),
-                    (r"^xo$", on_shop_open), (r"^xs\|", on_shop_nav), (r"^xb\|", on_shop_buy)]:
+                    (r"^tg\|", on_track_genre)]:
         H(CallbackQueryHandler(fn, pattern=pat))
     H(ChatMemberHandler(on_chat_member, ChatMemberHandler.CHAT_MEMBER))
 
