@@ -32,7 +32,7 @@ from telegram.ext import (
 
 # ============================ НАСТРОЙКИ ============================
 TOKEN = os.environ.get("BOT_TOKEN", "").strip()
-DATABASE_URL="postgresql://postgres.gfcpzdrjccdwthkbyjst:KamlyHub2026@aws-0-eu-west-3.pooler.supabase.com:6543/postgres"
+DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
 DATA_FILE = os.environ.get("DATA_FILE", "data.json")
 OWNER_CONTACT = os.environ.get("OWNER_CONTACT", "@Kam1ly")
 OWNER_ID = int(os.environ.get("OWNER_ID", "0") or 0)
@@ -125,6 +125,9 @@ DUEL_STYLES = [("Light animation", "Light animation"), ("Dark manga glitch", "Da
 if ":" not in TOKEN:
     print("❌ Не задана переменная окружения BOT_TOKEN (токен из @BotFather).")
     sys.exit(1)
+if not DATABASE_URL:
+    print("❌ Ошибка конфигурации: задайте переменную окружения DATABASE_URL для подключения к Supabase PostgreSQL.")
+    sys.exit(1)
 
 logging.basicConfig(level=logging.INFO)
 logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -199,8 +202,8 @@ def load():
         try:
             d = _db_load()
             print("✅ База данных подключена" + ("" if d else " (пока пустая)"))
-        except Exception as e:
-            print("❌ Не удалось подключиться к базе данных:", e)
+        except Exception:
+            print("❌ Не удалось подключиться к базе данных. Проверьте DATABASE_URL и доступность Supabase PostgreSQL.")
             sys.exit(1)   # не стартуем, чтобы не затереть данные пустыми
     if d is None and os.path.exists(DATA_FILE):
         try:
@@ -243,9 +246,9 @@ async def flush():
     DIRTY["v"] = False
     try:
         await asyncio.to_thread(_write_sync, json.dumps(DATA, ensure_ascii=False))
-    except Exception as e:
+    except Exception:
         DIRTY["v"] = True
-        print("save error:", e)
+        print("❌ Не удалось сохранить данные в Supabase PostgreSQL.")
 
 
 async def flusher():
