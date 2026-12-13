@@ -649,33 +649,29 @@ def rules_text(lang):
 
 
 def welcome_text(lang, name):
-    ru = (f"Рады видеть тебя в <b>KAMLY HUB</b>, {name}!\n\n"
-          "Здесь собираются эдиторы и те, кто любит мангу. Вот с чего можно начать:\n\n"
+    ru = (f"Добро пожаловать в <b>KAMLY HUB</b>, {name}.\n\n"
+          "Здесь делятся эдитами, участвуют в конкурсах и помогают друг другу с фидбеком.\n\n"
           "<code>#edit</code> — отправить работу на конкурс\n"
-          "<code>#review</code> — попросить фидбек\n"
-          "<code>/duel</code> — вызвать кого-нибудь на дуэль\n"
-          "<code>/me</code> и <code>/top</code> — профиль и рейтинг\n"
-          "<code>/invite</code> — пригласить друзей\n\n"
-          "Правила и остальные команды — в кнопках ниже.")
-    en = (f"Good to have you here, <b>{name}</b>!\n\n"
-          "KAMLY HUB is a place for editors and manga fans. A few ways to join in:\n\n"
-          "<code>#edit</code> — enter your work in the contest\n"
+          "<code>#review</code> — попросить отзыв\n"
+          "<code>/duel</code> — вызвать на дуэль\n\n"
+          "Правила и команды — в кнопках ниже.")
+    en = (f"Welcome to <b>KAMLY HUB</b>, {name}.\n\n"
+          "Share your edits, join contests and get feedback from the community.\n\n"
+          "<code>#edit</code> — enter the contest\n"
           "<code>#review</code> — ask for feedback\n"
-          "<code>/duel</code> — challenge another editor\n"
-          "<code>/me</code> and <code>/top</code> — your profile and the leaderboard\n"
-          "<code>/invite</code> — invite a friend\n\n"
-          "Find the rules and more commands in the buttons below.")
+          "<code>/duel</code> — challenge another editor\n\n"
+          "Find the rules and commands below.")
     return L(lang, ru, en)
 
 
 def welcome_kb(bot_username, lang):
     base = f"https://t.me/{bot_username}?start="
     return Kb([
-        [Btn(L(lang, "📜 Правила", "📜 Rules"), url=base + "rules"),
-         Btn(L(lang, "📖 Команды", "📖 Commands"), url=base + "cmds")],
-        [Btn(L(lang, "🤝 Пригласить друзей", "🤝 Invite friends"), url=base + "ref"),
-         Btn("🌐 Language", url=base + "lang")],
-        [Btn(L(lang, "⚡ Канал", "⚡ Channel"), url=CHANNEL_LINK)],
+        [Btn(L(lang, "Правила", "Rules"), url=base + "rules"),
+         Btn(L(lang, "Команды", "Commands"), url=base + "cmds")],
+        [Btn(L(lang, "Пригласить друзей", "Invite friends"), url=base + "ref"),
+         Btn(L(lang, "Язык", "Language"), url=base + "lang")],
+        [Btn(L(lang, "Канал", "Channel"), url=CHANNEL_LINK)],
     ])
 
 
@@ -744,7 +740,8 @@ async def on_channel_post(update: Update, context: ContextTypes.DEFAULT_TYPE):
     m = update.message
     if not m or not m.is_automatic_forward:
         return
-    kb = Kb([[Btn("Наш чат / Join the chat", url=CHATS[m.chat_id]["link"] or OLD_CHAT_LINK)]])
+    lang = lang_of(m.chat_id, "main")
+    kb = Kb([[Btn(L(lang, "Наш чат", "Join the chat"), url=CHATS[m.chat_id]["link"] or OLD_CHAT_LINK)]])
     try:
         if DATA["gif"]:
             await m.reply_animation(animation=DATA["gif"], reply_markup=kb)
@@ -1062,8 +1059,8 @@ async def handle_review(m, context, lang):
     if not has_content(m):
         return
     u = m.from_user
-    kb = Kb([[Btn(L(lang, "🛠 Что улучшить", "🛠 What to improve"), callback_data="rv|tip"),
-              Btn(L(lang, "✅ Фидбек получен", "✅ Feedback received"), callback_data=f"rv|done|{u.id}")]])
+    kb = Kb([[Btn(L(lang, "Что улучшить", "What could be better?"), callback_data="rv|tip"),
+              Btn(L(lang, "Закрыть запрос", "Close request"), callback_data=f"rv|done|{u.id}")]])
     try:
         await m.reply_text(L(lang,
                              "🔍 <b>Нужен фидбек</b>\nОтветь на эту работу: что сработало и что можно улучшить?",
@@ -1341,8 +1338,8 @@ def duel_names(d):
 def duel_kb(did):
     d = DATA["duels"][did]
     lang = d.get("lang", "ru")
-    end_btn = Btn(L(lang, f"🤝 Завершить досрочно ({len(d.get('end', []))}/2)",
-                    f"🤝 End early ({len(d.get('end', []))}/2)"), callback_data=f"de|{did}")
+    end_btn = Btn(L(lang, f"Завершить раньше ({len(d.get('end', []))}/2)",
+                    f"End early ({len(d.get('end', []))}/2)"), callback_data=f"de|{did}")
     if d["state"] == "voting":
         na, nb = len(d["votes"]["a"]), len(d["votes"]["b"])
         return Kb([[Btn(f"🅰 {d['a']['name'][:12]} · {na}", callback_data=f"dv|a|{did}"),
@@ -1355,7 +1352,7 @@ def track_kb(did, page):
     tr, per = DATA["tracks"], 6
     rows = []
     for i, t in enumerate(tr[page * per:(page + 1) * per]):
-        rows.append([Btn("🎵 " + t["title"][:40], callback_data=f"dt|{did}|{page * per + i}")])
+        rows.append([Btn(t["title"][:40], callback_data=f"dt|{did}|{page * per + i}")])
     nav = []
     if page > 0:
         nav.append(Btn("◀️", callback_data=f"dp|{did}|{page - 1}"))
@@ -1363,8 +1360,8 @@ def track_kb(did, page):
         nav.append(Btn("▶️", callback_data=f"dp|{did}|{page + 1}"))
     if nav:
         rows.append(nav)
-    rows.append([Btn("🎲 Random", callback_data=f"dt|{did}|r"),
-                 Btn(L(lang, "🆓 Любой трек", "🆓 Any track"), callback_data=f"dt|{did}|f")])
+    rows.append([Btn(L(lang, "Случайный трек", "Random track"), callback_data=f"dt|{did}|r"),
+                 Btn(L(lang, "Любой трек", "Any track"), callback_data=f"dt|{did}|f")])
     return Kb(rows)
 
 
@@ -1379,7 +1376,7 @@ def style_kb(did):
             row = []
     if row:
         rows.append(row)
-    rows.append([Btn("🎲 Random", callback_data=f"ds|{did}|r")])
+    rows.append([Btn(L(lang, "Случайный стиль", "Random style"), callback_data=f"ds|{did}|r")])
     return Kb(rows)
 
 
@@ -1724,8 +1721,8 @@ def anon_text(aid, a, lang):
 def anon_kb(aid, lang):
     rows = [[Btn(str(i), callback_data=f"r|{aid}|{i}") for i in range(1, 6)],
             [Btn(str(i), callback_data=f"r|{aid}|{i}") for i in range(6, 11)],
-            [Btn(L(lang, "💬 Как комментировать", "💬 How to comment"), callback_data=f"rc|{aid}"),
-             Btn("🗑", callback_data=f"rd|{aid}")]]
+            [Btn(L(lang, "Как оставить комментарий", "How to comment"), callback_data=f"rc|{aid}"),
+             Btn(L(lang, "Удалить работу", "Delete edit"), callback_data=f"rd|{aid}")]]
     return Kb(rows)
 
 
@@ -1752,7 +1749,7 @@ async def submit_anon(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not target:
         link = CHATS[HUB_ID]["link"]
         await m.reply_text(L(lang, "Чтобы отправить работу, сначала вступи в KAMLY HUB.", "Join KAMLY HUB before sending an edit."),
-                           reply_markup=Kb([[Btn("💬 KAMLY HUB", url=link)]]))
+                           reply_markup=Kb([[Btn("KAMLY HUB", url=link)]]))
         return
     kinds = [classify(l) for l in extract_links(m)]
     if any(k != "ok" for k in kinds):
@@ -1902,10 +1899,10 @@ def ref_main_text(lang):
 
 
 def ref_kb(lang, back=True):
-    rows = [[Btn(L(lang, "🔗 Сгенерировать ссылку", "🔗 Generate link"), callback_data="ref|gen")],
-            [Btn(L(lang, "📊 Моя статистика", "📊 My stats"), callback_data="ref|stat"),
-             Btn(L(lang, "🏆 Топ", "🏆 Top"), callback_data="ref|top")],
-            [Btn(L(lang, "❓ Как пригласить больше людей?", "❓ How to invite more people?"), callback_data="ref|guide")]]
+    rows = [[Btn(L(lang, "Получить ссылку", "Get invite link"), callback_data="ref|gen")],
+            [Btn(L(lang, "Моя статистика", "My stats"), callback_data="ref|stat"),
+             Btn(L(lang, "Топ", "Top inviters"), callback_data="ref|top")],
+            [Btn(L(lang, "Как это работает?", "How it works"), callback_data="ref|guide")]]
     if back:
         rows.append([Btn(L(lang, "◀️ Назад", "◀️ Back"), callback_data="m|main")])
     return Kb(rows)
@@ -1998,7 +1995,7 @@ async def on_ref_btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def cmd_invite(update, context):
     if update.effective_chat.type != "private":
         lang = cl(update)
-        kb = Kb([[Btn(L(lang, "🤝 Партнёрка", "🤝 Referral"), url=f"https://t.me/{context.bot.username}?start=ref")]])
+        kb = Kb([[Btn(L(lang, "Пригласить друзей", "Invite friends"), url=f"https://t.me/{context.bot.username}?start=ref")]])
         await say(context.bot, update.effective_message, L(lang, "Ссылку для приглашений можно получить в личке бота.", "Get your invite link in a private chat with the bot."), reply_markup=kb)
         return
     lang = ulang(update.effective_user.id) or guess_lang(update.effective_user)
@@ -2037,34 +2034,36 @@ async def on_chat_member(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 # ============================ ЛИЧКА: МЕНЮ ============================
 def lang_kb():
-    return Kb([[Btn("🇷🇺 Русский", callback_data="lg|ru"), Btn("🇬🇧 English", callback_data="lg|en")]])
+    return Kb([[Btn("Русский", callback_data="lg|ru"), Btn("English", callback_data="lg|en")]])
 
 
 def main_text(lang, name):
     return L(lang,
-             f"Привет, <b>{esc(name)}</b>. Я помогаю KAMLY HUB с конкурсами, дуэлями и фидбеком.\n\n"
-             "Хочешь узнать, что думают о твоём эдите? Отправь его на анонимную оценку — работа появится в чате, а оценки и комментарии я пришлю сюда.",
-             f"Hi, <b>{esc(name)}</b>. I help run KAMLY HUB contests, duels and feedback.\n\n"
-             "Want to hear what people think of your edit? Send it for anonymous ratings. It’ll appear in the chat, and I’ll bring the ratings and comments back here.")
+             f"Привет, <b>{esc(name)}</b>! Это <b>KAMLY HUB</b>.\n\n"
+             "Здесь проходят конкурсы и дуэли, а участники делятся эдитами и фидбеком.\n\n"
+             "Выбери, с чего начать.",
+             f"Hi, <b>{esc(name)}</b>! This is <b>KAMLY HUB</b>.\n\n"
+             "Join contests and duels, share your edits and get feedback from the community.\n\n"
+             "Choose where to start.")
 
 
 def main_kb(lang):
-    rows = [[Btn(L(lang, "🎬 Оценить эдит", "🎬 Rate edit"), callback_data="m|rate")],
-            [Btn(L(lang, "🤝 Партнёрка", "🤝 Referral"), callback_data="m|ref"),
-             Btn(L(lang, "🏅 Мой профиль", "🏅 My profile"), callback_data="m|me")],
-            [Btn(L(lang, "📖 Команды", "📖 Commands"), callback_data="m|cmds"),
-             Btn(L(lang, "📚 Гайд", "📚 Guide"), callback_data="m|guide")]]
+    rows = [[Btn(L(lang, "Оценить эдит", "Rate an edit"), callback_data="m|rate")],
+            [Btn(L(lang, "Пригласить друзей", "Invite friends"), callback_data="m|ref"),
+             Btn(L(lang, "Мой профиль", "My profile"), callback_data="m|me")],
+            [Btn(L(lang, "Команды", "Commands"), callback_data="m|cmds"),
+             Btn(L(lang, "Гайд", "Guide"), callback_data="m|guide")]]
     links = []
     if HUB_LINK:
-        links.append(Btn("💬 KAMLY HUB", url=HUB_LINK))
-    links.append(Btn(L(lang, "💬 Чат RU", "💬 RU chat"), url=OLD_CHAT_LINK))
+        links.append(Btn("KAMLY HUB", url=HUB_LINK))
+    links.append(Btn(L(lang, "Чат RU", "RU chat"), url=OLD_CHAT_LINK))
     rows.append(links)
-    row = [Btn(L(lang, "⚡ Канал", "⚡ Channel"), url=CHANNEL_LINK)]
+    row = [Btn(L(lang, "Канал", "Channel"), url=CHANNEL_LINK)]
     if TIKTOK_LINK:
-        row.append(Btn("🎵 TikTok", url=TIKTOK_LINK))
+        row.append(Btn("TikTok", url=TIKTOK_LINK))
     rows.append(row)
-    rows.append([Btn(L(lang, "📜 Правила", "📜 Rules"), callback_data="m|rules"),
-             Btn(L(lang, "🌐 Язык", "🌐 Language"), callback_data="m|lang")])
+    rows.append([Btn(L(lang, "Правила", "Rules"), callback_data="m|rules"),
+                 Btn(L(lang, "Язык", "Language"), callback_data="m|lang")])
     return Kb(rows)
 
 
