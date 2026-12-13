@@ -1974,7 +1974,7 @@ async def on_ref_btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
         try:
             link = await get_ref_link(context.bot, uid)
         except Exception as e:
-        await q.message.reply_text(L(lang, "Не получилось создать ссылку. Проверь, что у бота есть право приглашать участников.",
+            await q.message.reply_text(L(lang, "Не получилось создать ссылку. Проверь, что у бота есть право приглашать участников.",
                                          "I couldn’t create the link. Check that the bot can invite members."))
             return
         d = get_user(uid)
