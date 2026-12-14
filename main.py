@@ -2039,12 +2039,20 @@ def lang_kb():
 
 def main_text(lang, name):
     return L(lang,
-             f"Привет, <b>{esc(name)}</b>! Это <b>KAMLY HUB</b>.\n\n"
-             "Здесь проходят конкурсы и дуэли, а участники делятся эдитами и фидбеком.\n\n"
-             "Выбери, с чего начать.",
-             f"Hi, <b>{esc(name)}</b>! This is <b>KAMLY HUB</b>.\n\n"
-             "Join contests and duels, share your edits and get feedback from the community.\n\n"
-             "Choose where to start.")
+             f"Привет, <b>{esc(name)}</b>! Я Kamly Helper — официальный помощник <b>KAMLY HUB</b>.\n\n"
+             "KAMLY HUB — сообщество эдиторов: здесь делятся работами, получают фидбек и участвуют в конкурсах и дуэлях.\n\n"
+             "<b>В личке:</b> отправить эдит на анонимную оценку, открыть профиль, гайд и команды, пригласить друзей. "
+             "Для анонимной оценки нужно состоять в одном из чатов сообщества.\n\n"
+             "<b>В чате:</b> <code>#edit</code> — конкурс, <code>#review</code> — запросить фидбек, "
+             "<code>/duel</code> — вызвать участника (можно ответом на его сообщение).\n\n"
+             "Выбери раздел в меню ниже.",
+             f"Hi, <b>{esc(name)}</b>! I'm Kamly Helper, the official <b>KAMLY HUB</b> assistant.\n\n"
+             "KAMLY HUB is an editors' community: share your work, get feedback, and take part in contests and duels.\n\n"
+             "<b>In private:</b> send an edit for anonymous ratings, open your profile, guides and commands, or invite friends. "
+             "You need to be a member of one of the community chats to submit an edit for anonymous ratings.\n\n"
+             "<b>In the chat:</b> <code>#edit</code> — enter a contest, <code>#review</code> — ask for feedback, "
+             "<code>/duel</code> — challenge someone (reply to their message to start).\n\n"
+             "Choose a section below.")
 
 
 def main_kb(lang):
@@ -2095,7 +2103,25 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     arg = context.args[0] if context.args else ""
     if not ulang(u.id):
         context.user_data["after"] = arg
-        await update.message.reply_text("На каком языке тебе удобнее? / Which language works best for you?", reply_markup=lang_kb())
+        lang = guess_lang(u)
+        prompt_text = L(lang,
+                        "Привет! Я Kamly Helper — официальный помощник KAMLY HUB. Здесь эдиторы делятся работами, получают фидбек и участвуют в конкурсах.\n\nВыбери язык, чтобы открыть меню.",
+                        "Hi! I'm Kamly Helper, the official KAMLY HUB assistant. Editors share work, get feedback and take part in contests here.\n\nChoose a language to open the menu.")
+        prompt_id = context.user_data.get("start_language_prompt_id")
+        if prompt_id:
+            try:
+                await context.bot.edit_message_text(
+                    chat_id=update.effective_chat.id,
+                    message_id=prompt_id,
+                    text=prompt_text,
+                    reply_markup=lang_kb())
+                return
+            except BadRequest as e:
+                if "message is not modified" in str(e).lower():
+                    return
+                context.user_data.pop("start_language_prompt_id", None)
+        prompt = await update.message.reply_text(prompt_text, reply_markup=lang_kb())
+        context.user_data["start_language_prompt_id"] = prompt.message_id
         return
     await show_screen(update.message, context, u, arg)
 
@@ -2107,6 +2133,7 @@ async def on_lang(update: Update, context: ContextTypes.DEFAULT_TYPE):
     save()
     await q.answer()
     arg = context.user_data.pop("after", "")
+    context.user_data.pop("start_language_prompt_id", None)
     try:
         await q.message.delete()
     except Exception:
